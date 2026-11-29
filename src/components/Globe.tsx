@@ -90,12 +90,47 @@ const earthFragment = `
   uniform vec4 nightDetailRect;
   uniform float nightDetailMix;
   uniform vec3 sunDirection;
+  // Visualiser ripples: rings of sound spreading over the earth from the
+  // playing station
+  uniform float uRipple;
+  uniform vec3 uSrc;
+  uniform float uTime;
+  uniform sampler2D uLevels;
+  uniform vec3 uRippleColor;
   varying vec2 vUv;
   varying vec3 vNormal;
+  const float PI = 3.14159265;
+  const float RIPPLE_SPEED = 0.6;   // radians of the globe per second
+  const float RIPPLE_REACH = 2.2;   // how far they spread (about 80% of the way round)
+  const float RIPPLE_K = 38.0;      // how close together the rings are
+  vec2 dirUv(vec3 n) {
+    return vec2(fract(atan(n.z, -n.x) / (2.0 * PI)), 1.0 - acos(clamp(n.y, -1.0, 1.0)) / PI);
+  }
   void main() {
-    float d = dot(normalize(vNormal), sunDirection);
+    vec3 nrm = normalize(vNormal);
+    float d = dot(nrm, sunDirection);
     float dayMix = smoothstep(-0.12, 0.18, d);
-    vec3 base = texture2D(dayMap, vUv).rgb;
+    vec2 uv = vUv;
+    float crest = 0.0;
+    if (uRipple > 0.0) {
+      float r = acos(clamp(dot(nrm, uSrc), -1.0, 1.0));
+      if (r < RIPPLE_REACH && r > 0.002) {
+        // Each ring carries the loudness from the moment it left the station
+        float age = r / RIPPLE_SPEED;
+        float L = texture2D(uLevels, vec2(age / (RIPPLE_REACH / RIPPLE_SPEED), 0.5)).r;
+        float fade = (1.0 - smoothstep(RIPPLE_REACH * 0.45, RIPPLE_REACH, r)) * smoothstep(0.0, 0.06, r);
+        float a = L * fade * uRipple;
+        float w = sin(RIPPLE_K * (r - RIPPLE_SPEED * uTime));
+        // Bend the view of the ground a touch, like ripples on water
+        vec3 away = normalize(nrm * dot(nrm, uSrc) - uSrc);
+        vec3 n2 = normalize(nrm + away * w * a * 0.006);
+        vec2 duv = dirUv(n2) - dirUv(nrm);
+        duv.x -= floor(duv.x + 0.5);
+        uv = vUv + duv;
+        crest = max(w, 0.0) * a;
+      }
+    }
+    vec3 base = texture2D(dayMap, uv).rgb;
     // Sharper ground under the camera when zoomed in. NASA's imagery has
     // different colours (a near-black sea, darker land), so only its fine
     // detail is borrowed: each pixel's brightness compared with a blurred
@@ -115,7 +150,7 @@ const earthFragment = `
       }
     }
     vec3 day = base * (0.45 + 1.0 * max(d, 0.0)) + vec3(0.015, 0.035, 0.075);
-    vec3 lights = texture2D(nightMap, vUv).rgb;
+    vec3 lights = texture2D(nightMap, uv).rgb;
     // Sharper city lights when zoomed in over the night side: NASA's lights,
     // minus their navy background, in grey (tinted warm below like ours)
     if (nightDetailMix > 0.0) {
@@ -133,9 +168,16 @@ const earthFragment = `
     float band = 1.0 - smoothstep(0.0, 0.22, abs(d));
     vec3 dusk = mix(vec3(0.98, 0.30, 0.55), vec3(1.0, 0.48, 0.08), smoothstep(-0.15, 0.15, d));
     col += dusk * band * 0.16;
+    // A faint glow on each ripple's crest, in the station's colour
+    col += uRippleColor * crest * mix(0.10, 0.06, dayMix);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
+
+/** How many loudness readings the ripples remember (newest first) */
+const LEVEL_SAMPLES = 64;
+/** How long a ripple takes to spread out (RIPPLE_REACH / RIPPLE_SPEED) */
+const RIPPLE_HISTORY_S = 2.2 / 0.6;
 
 // Thin atmosphere halo: the inside of a slightly larger sphere, brightest
 // right at the planet's edge and fading to nothing outward, tinted by the
@@ -166,7 +208,16 @@ const atmosphereFragment = `
   }
 `;
 
-function Earth({ detail = true, onReady }: { detail?: boolean; onReady?: () => void }) {
+function Earth({
+  detail = true,
+  onReady,
+  ripples,
+}: {
+  detail?: boolean;
+  onReady?: () => void;
+  /** Visualiser mode: the playing station's sound rippling over the earth */
+  ripples?: { station: Station; playing: boolean; getLevel?: () => number } | null;
+}) {
   const [day, night] = useLoader(THREE.TextureLoader, [DAY_TEX, NIGHT_TEX]);
   const earthMat = useRef<THREE.ShaderMaterial>(null);
   const atmoMat = useRef<THREE.ShaderMaterial>(null);
@@ -182,6 +233,15 @@ function Earth({ detail = true, onReady }: { detail?: boolean; onReady?: () => v
     },
     [patch, nightPatch]
   );
+  // Visualiser: a short memory of the music's loudness, newest first, which
+  // the ripples carry outward
+  const levelData = useMemo(() => new Uint8Array(LEVEL_SAMPLES * 4), []);
+  const levelTex = useMemo(() => {
+    const t = new THREE.DataTexture(levelData, LEVEL_SAMPLES, 1, THREE.RGBAFormat);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }, [levelData]);
   const uniforms = useMemo(
     () => ({
       dayMap: { value: day },
@@ -193,10 +253,18 @@ function Earth({ detail = true, onReady }: { detail?: boolean; onReady?: () => v
       nightDetailRect: { value: nightPatch.rect },
       nightDetailMix: { value: 0 },
       sunDirection: { value: new THREE.Vector3(1, 0, 0) },
+      uRipple: { value: 0 },
+      uSrc: { value: new THREE.Vector3(1, 0, 0) },
+      uTime: { value: 0 },
+      uLevels: { value: levelTex },
+      uRippleColor: { value: new THREE.Color(1, 1, 1) },
     }),
-    [day, night, patch, nightPatch]
+    [day, night, patch, nightPatch, levelTex]
   );
   const lastPatch = useRef(0);
+  const lastSample = useRef(0);
+  const ripplesRef = useRef(ripples);
+  ripplesRef.current = ripples;
   // The textures are in (this only renders once they've loaded)
   useEffect(() => {
     onReady?.();
@@ -242,6 +310,25 @@ function Earth({ detail = true, onReady }: { detail?: boolean; onReady?: () => v
 
   useFrame(({ camera, clock }) => {
     const dist = camera.position.length();
+    // Visualiser ripples
+    const rp = ripplesRef.current;
+    const wantRipple = rp && rp.playing ? 1 : 0;
+    uniforms.uRipple.value += (wantRipple - uniforms.uRipple.value) * 0.05;
+    if (uniforms.uRipple.value > 0.002 && rp) {
+      uniforms.uTime.value = clock.elapsedTime;
+      uniforms.uSrc.value.copy(latLongToVector3(rp.station.lat, rp.station.lon, 1)).normalize();
+      uniforms.uRippleColor.value.set(FAMILY_BY_ID[rp.station.family].color);
+      const step = RIPPLE_HISTORY_S / LEVEL_SAMPLES;
+      if (clock.elapsedTime - lastSample.current >= step) {
+        lastSample.current = clock.elapsedTime;
+        const measured = rp.playing && rp.getLevel ? rp.getLevel() : -1;
+        // Stations that won't share their sound get a gentle steady swell
+        const lv = measured >= 0 ? Math.min(1, measured * 1.4) : 0.35 + 0.1 * Math.sin(clock.elapsedTime * 2.1);
+        levelData.copyWithin(4, 0, (LEVEL_SAMPLES - 1) * 4);
+        levelData[0] = levelData[1] = levelData[2] = levelData[3] = Math.round(lv * 255);
+        levelTex.needsUpdate = true;
+      }
+    }
     if (hd.current === "idle" && dist < HD_ZOOM) loadHd();
     // Move the detail patch under the camera a few times a second
     const level = detail ? detailLevel(dist, EARTH_R) : -1;
@@ -873,9 +960,11 @@ export interface GlobeProps {
   placeNames?: boolean;
   /** Called when this device is struggling to draw smoothly */
   onStruggle?: () => void;
+  /** Visualiser mode: sound ripples spreading over the earth */
+  visualiser?: boolean;
 }
 
-function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle }: GlobeProps) {
+function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle, visualiser = false }: GlobeProps) {
   // Even-density thinning: once for everyone, and again among the matches
   // when a search or filter is on
   const rank = preferQuiet ? rankQuiet : rankPopular;
@@ -916,7 +1005,11 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
       <color attach="background" args={["#070914"]} />
       <Stars />
       <Suspense fallback={null}>
-        <Earth detail={detailTiles} onReady={onReady} />
+        <Earth
+          detail={detailTiles}
+          onReady={onReady}
+          ripples={visualiser && current ? { station: current, playing, getLevel } : null}
+        />
       </Suspense>
       {clouds && (
         <Suspense fallback={null}>

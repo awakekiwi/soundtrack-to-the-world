@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Cloud, CloudOff, FlaskConical, Gauge, MapPin, Crown, Loader2, LogOut, Mail, RefreshCw, UserRound, X } from "lucide-react";
+import { AudioWaveform, Check, Cloud, CloudOff, FlaskConical, Gauge, MapPin, Crown, Loader2, LogOut, Mail, RefreshCw, UserRound, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { SyncStatus } from "@/lib/useAccount";
 
@@ -21,6 +21,8 @@ interface Props {
   onClouds: (on: boolean) => void;
   placeNames: boolean;
   onPlaceNames: (on: boolean) => void;
+  visualiser: boolean;
+  onVisualiser: (on: boolean) => void;
   /** Some effects were switched off because this device was struggling */
   reduced: boolean;
   onRestoreEffects: () => void;
@@ -213,6 +215,15 @@ export default function AccountMenu(p: Props) {
               icon={<MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${p.placeNames ? "text-primary" : "text-muted-foreground"}`} />}
               title="Place names"
               note="Soft city and town names when you zoom in close."
+            />
+          </div>
+          <div className="mt-3">
+            <Switch
+              on={p.visualiser}
+              onChange={p.onVisualiser}
+              icon={<AudioWaveform className={`w-4 h-4 mt-0.5 shrink-0 ${p.visualiser ? "text-primary" : "text-muted-foreground"}`} />}
+              title="Visualiser"
+              note="The music ripples out across the earth from the station playing. Shortcut: V"
             />
           </div>
           {p.reduced && (

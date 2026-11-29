@@ -227,6 +227,23 @@ export default function App() {
       /* fine */
     }
   };
+  // Visualiser mode: the station's sound rippling across the earth (off by
+  // default; remembered on this device)
+  const [visualiser, setVisualiserState] = useState(() => {
+    try {
+      return localStorage.getItem("stw.visualiser") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setVisualiser = (on: boolean) => {
+    setVisualiserState(on);
+    try {
+      localStorage.setItem("stw.visualiser", on ? "1" : "0");
+    } catch {
+      /* fine */
+    }
+  };
   // Smoothness: 0 = everything; each step drops one extra when this device
   // struggles (place names, cloud dive, clouds, close-up imagery)
   const [quality, setQuality] = useState(0);
@@ -480,6 +497,7 @@ export default function App() {
       else if (e.key === "d") setDrift((d) => !d);
       else if (e.key === "r") onRecord();
       else if (e.key === "f" && radio.station) favorites.toggle(radio.station);
+      else if (e.key === "v") setVisualiser(!visualiser);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -548,6 +566,7 @@ export default function App() {
             cloudDive={!reduceMotion && quality < 2}
             detailTiles={!dataSaver && quality < 4}
             placeNames={placeNames && quality < 1}
+            visualiser={visualiser}
             onStruggle={quality < 4 ? () => setQuality((q) => Math.min(4, q + 1)) : undefined}
             liveClouds={liveClouds}
             onReady={() => setGlobeReady(true)}
@@ -724,6 +743,8 @@ export default function App() {
             onClouds={setClouds}
             placeNames={placeNames}
             onPlaceNames={setPlaceNames}
+            visualiser={visualiser}
+            onVisualiser={setVisualiser}
             reduced={quality > 0}
             onRestoreEffects={() => setQuality(0)}
           />
