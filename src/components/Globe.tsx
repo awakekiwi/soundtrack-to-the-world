@@ -706,8 +706,10 @@ export interface FlyTarget {
  * Where a flight ends: about the view from a plane, a region rather than
  * streets. A bit higher on narrow phone screens so the surroundings fit.
  */
-const PLANE_HEIGHT = 3.4;
-const PLANE_HEIGHT_PHONE = 4.4;
+// Landing a little below the cloud layer, so each journey ends with a
+// gentle descent through the clouds onto the ground
+const PLANE_HEIGHT = 2.6;
+const PLANE_HEIGHT_PHONE = 3.3;
 /** The highest a flight climbs (a trip to the far side of the world) */
 const CRUISE_MAX = 10;
 

@@ -7,6 +7,7 @@ import {
   filtersActive,
   haversineKm,
   loadStations,
+  stationDetails,
   matches,
   searchDirectory,
   topLanguages,
@@ -54,6 +55,8 @@ export default function App() {
     return extra.length ? [...loaded, ...extra] : loaded;
   }, [loaded, favorites.favs, myStations.mine]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  // How much of the station list has downloaded (0–1), on a first visit
+  const [progress, setProgress] = useState(0);
   // "snapshot": the whole directory is already loaded, so no Dig deeper
   const [source, setSource] = useState<StationSource>("directory");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -77,11 +80,15 @@ export default function App() {
   // ---- loading -----------------------------------------------------------
   const load = useCallback(() => {
     setLoadState("loading");
-    loadStations((list, done, from) => {
-      setLoaded(list);
-      setSource(from);
-      if (done) setLoadState("ready");
-    }).catch(() => setLoadState("error"));
+    setProgress(0);
+    loadStations(
+      (list, done, from) => {
+        setLoaded(list);
+        setSource(from);
+        if (done) setLoadState("ready");
+      },
+      (p) => setProgress(p)
+    ).catch(() => setLoadState("error"));
   }, []);
   useEffect(load, [load]);
 
@@ -445,8 +452,25 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // The playing station's logo and website (the station list leaves them out
+  // to stay small; they're fetched when you play a station)
+  const [details, setDetails] = useState<{ id: string; favicon?: string; homepage?: string } | null>(null);
   useEffect(() => {
     const s = radio.station;
+    if (!s || s.favicon || s.homepage) return;
+    let live = true;
+    stationDetails(s.id).then((d) => live && d && setDetails({ id: s.id, ...d }));
+    return () => {
+      live = false;
+    };
+  }, [radio.station?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownStation = useMemo(
+    () => (radio.station && details?.id === radio.station.id ? { ...radio.station, favicon: radio.station.favicon ?? details.favicon, homepage: radio.station.homepage ?? details.homepage } : radio.station),
+    [radio.station, details]
+  );
+
+  useEffect(() => {
+    const s = shownStation;
     if (!("mediaSession" in navigator) || !s) return;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -469,7 +493,7 @@ export default function App() {
     loadState === "error"
       ? null
       : loadState === "loading"
-        ? `Gathering stations… ${stations.length ? stations.length.toLocaleString() : ""}`
+        ? `Gathering stations…${progress > 0.01 ? ` ${Math.round(progress * 100)}%` : ""}`
         : `${stations.length.toLocaleString()} stations on air`;
 
   return (
@@ -593,7 +617,7 @@ export default function App() {
           onToggleFav={() => radio.station && favorites.toggle(radio.station)}
           trackLoved={!!nowPlaying.track && loved.isLoved(nowPlaying.track)}
           onLoveTrack={() => nowPlaying.track && loved.toggle({ ...nowPlaying.track, stationName: radio.station?.name })}
-          station={radio.station}
+          station={shownStation}
           status={radio.status}
           volume={radio.volume}
           setVolume={radio.setVolume}

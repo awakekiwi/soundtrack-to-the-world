@@ -67,7 +67,7 @@ export function mergeDuplicates(list: Station[]): Station[] {
   const out: Station[] = [];
   for (const s of list) {
     const name = normName(s.name);
-    const site = siteName(s.homepage) ?? siteName(s.url);
+    const site = s.site || siteName(s.homepage) || siteName(s.url);
     if (name.length < 3 || !site || s.sharedAt) {
       out.push(s);
       continue;

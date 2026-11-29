@@ -30,6 +30,8 @@ export interface Station {
   url: string;
   favicon?: string;
   homepage?: string;
+  /** Memorable part of the station's web address, for merging duplicates */
+  site?: string;
   country?: string;
   countryCode?: string;
   state?: string;
@@ -72,6 +74,7 @@ interface ApiStation {
   votes: number;
   hls: number;
   lastcheckok: number;
+  site?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +194,8 @@ function toStation(s: ApiStation): Station {
     url: s.url_resolved,
     favicon: s.favicon || undefined,
     homepage: s.homepage || undefined,
-    country: s.country || undefined,
+    site: s.site || undefined,
+    country: s.country || countryName(s.countrycode) || undefined,
     countryCode: s.countrycode || undefined,
     state: s.state || undefined,
     ...placeOf(s),
@@ -274,16 +278,124 @@ function writeCache(stations: Station[]) {
  */
 export type StationSource = "snapshot" | "directory";
 
-/**
- * The whole directory in one file (public/data/stations.json), built daily
- * by the deploy workflow (scripts/build-snapshot.mjs). Your browser caches
- * it, so return visits cost next to nothing.
- */
-async function loadSnapshot(): Promise<Station[] | null> {
+/** "NZ" → "New Zealand", in the visitor's own language */
+let regionNames: Intl.DisplayNames | null = null;
+function countryName(code?: string) {
+  if (!code || !/^[A-Z]{2}$/i.test(code)) return undefined;
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}data/stations.json`);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { fields: string[]; rows: unknown[][] };
+    regionNames ??= new Intl.DisplayNames([navigator.language || "en"], { type: "region" });
+    return regionNames.of(code.toUpperCase());
+  } catch {
+    return undefined;
+  }
+}
+
+const SNAPSHOT_URL = `${import.meta.env.BASE_URL}data/stations.json`;
+const META_URL = `${import.meta.env.BASE_URL}data/stations.meta.json`;
+/** Where the last downloaded list is kept on this device (Cache Storage) */
+const DATA_CACHE = "stw-data-v1";
+
+interface SnapshotMeta {
+  at: string;
+  bytes: number;
+  count: number;
+}
+
+async function getMeta(): Promise<SnapshotMeta | null> {
+  try {
+    const r = await fetch(META_URL, { cache: "no-cache" });
+    return r.ok ? ((await r.json()) as SnapshotMeta) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Download the list, reporting progress (0–1) as it arrives */
+async function download(meta: SnapshotMeta | null, onProgress?: (p: number) => void): Promise<string | null> {
+  const res = await fetch(SNAPSHOT_URL, { cache: "no-cache" });
+  if (!res.ok) return null;
+  if (!res.body || !onProgress) return res.text();
+  const total = meta?.bytes || 0;
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    if (total) onProgress(Math.min(0.99, got / total));
+  }
+  const all = new Uint8Array(got);
+  let at = 0;
+  for (const p of parts) {
+    all.set(p, at);
+    at += p.length;
+  }
+  return new TextDecoder().decode(all);
+}
+
+/** Keep a copy for next visit, labelled with when it was built */
+async function saveCopy(text: string, at: string) {
+  try {
+    const cache = await caches.open(DATA_CACHE);
+    await cache.put(SNAPSHOT_URL, new Response(text, { headers: { "Content-Type": "application/json", "X-Built-At": at } }));
+  } catch {
+    /* no Cache Storage here (or it's full): it just downloads next time */
+  }
+}
+
+async function savedCopy(): Promise<{ text: string; at: string } | null> {
+  try {
+    const cache = await caches.open(DATA_CACHE);
+    const r = await cache.match(SNAPSHOT_URL);
+    if (!r) return null;
+    return { text: await r.text(), at: r.headers.get("X-Built-At") || "" };
+  } catch {
+    return null;
+  }
+}
+
+/** How long a saved list is used before it's worth waiting for a fresh one */
+const SAVED_MAX_AGE_MS = 7 * 24 * 3600e3;
+
+/**
+ * The whole directory in one file (public/data/stations.json), rebuilt every
+ * few hours (scripts/build-snapshot.mjs). The last copy is kept on this
+ * device: return visits open straight away with it, and quietly fetch a
+ * fresh copy in the background for next time.
+ */
+async function loadSnapshot(onProgress?: (p: number) => void): Promise<Station[] | null> {
+  try {
+    const saved = await savedCopy();
+    const fresh = saved && saved.at && Date.now() - new Date(saved.at).getTime() < SAVED_MAX_AGE_MS;
+    if (saved && fresh) {
+      const list = parseSnapshot(saved.text);
+      if (list) {
+        // Refresh for next visit, without disturbing this one
+        void (async () => {
+          const meta = await getMeta();
+          if (!meta || meta.at === saved.at) return;
+          const text = await download(meta);
+          if (text && parseSnapshot(text)) await saveCopy(text, meta.at);
+        })().catch(() => {});
+        return list;
+      }
+    }
+    const meta = await getMeta();
+    const text = await download(meta, onProgress);
+    if (!text) return saved ? parseSnapshot(saved.text) : null;
+    const list = parseSnapshot(text);
+    if (list) void saveCopy(text, meta?.at || JSON.parse(text).at || "");
+    return list;
+  } catch {
+    return null;
+  }
+}
+
+function parseSnapshot(text: string): Station[] | null {
+  try {
+    const data = JSON.parse(text) as { fields: string[]; rows: unknown[][] };
     if (!Array.isArray(data?.rows) || !Array.isArray(data.fields)) return null;
     const idx = data.fields.map((f, i) => [f, i] as const);
     const out: Station[] = [];
@@ -299,11 +411,38 @@ async function loadSnapshot(): Promise<Station[] | null> {
   }
 }
 
+/**
+ * A station's logo and website, which the snapshot leaves out to stay small:
+ * asked of the directory when you play it.
+ */
+const detailCache = new Map<string, Promise<{ favicon?: string; homepage?: string } | null>>();
+export function stationDetails(id: string) {
+  let p = detailCache.get(id);
+  if (!p) {
+    p = (async () => {
+      for (const base of MIRRORS) {
+        try {
+          const r = await fetch(`${base}/json/stations/byuuid/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(6000) });
+          if (!r.ok) continue;
+          const [s] = (await r.json()) as ApiStation[];
+          return s ? { favicon: s.favicon || undefined, homepage: s.homepage || undefined } : null;
+        } catch {
+          /* try the next mirror */
+        }
+      }
+      return null;
+    })();
+    detailCache.set(id, p);
+  }
+  return p;
+}
+
 export async function loadStations(
-  onBatch: (stations: Station[], done: boolean, source: StationSource) => void
+  onBatch: (stations: Station[], done: boolean, source: StationSource) => void,
+  onProgress?: (p: number) => void
 ): Promise<Station[]> {
-  // 1. The daily snapshot: every station at once
-  const snap = await loadSnapshot();
+  // 1. The snapshot: every station at once
+  const snap = await loadSnapshot(onProgress);
   if (snap) {
     const all = withExtras(snap);
     onBatch(all, true, "snapshot");

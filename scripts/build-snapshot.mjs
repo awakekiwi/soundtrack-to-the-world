@@ -54,11 +54,37 @@ function keep(s) {
   return geo || /^[A-Z]{2}$/i.test(s.countrycode || "");
 }
 
-// One row per station, as an array (no repeated field names), in this order:
+// One row per station, as an array (no repeated field names), in this order.
+// Kept lean so it downloads quickly: a station's logo and website are fetched
+// only when you play it, the country name comes from its code, and "site" is
+// just the memorable part of its web address (used to merge duplicates).
 export const FIELDS = [
-  "stationuuid", "name", "url_resolved", "favicon", "homepage", "countrycode", "country", "state",
-  "geo_lat", "geo_long", "tags", "language", "codec", "bitrate", "clickcount", "votes", "hls",
+  "stationuuid", "name", "url_resolved", "site", "countrycode", "state",
+  "geo_lat", "geo_long", "tags", "language", "codec", "bitrate", "votes", "hls",
 ];
+
+// Hosting and social sites shared by many unrelated stations (keep in step
+// with src/lib/dedupe.ts)
+const SHARED_HOSTS = [
+  "facebook", "fb", "instagram", "twitter", "youtube", "tiktok", "google", "linktr", "bit",
+  "radio-browser", "tunein", "streema", "onlineradiobox", "mytuner-radio", "radio", "radiogarden",
+  "zeno", "shoutcast", "icecast", "live365", "radioking", "streamtheworld", "streamguys1", "streamguys",
+  "wixsite", "wordpress", "blogspot", "weebly", "github", "laut", "radionomy", "securenetsystems",
+  "listen2myradio", "caster", "fastcast4u", "myradiostream", "radiojar", "airtime", "mixlr",
+];
+
+/** The memorable part of a web address: ice.bassdrive.net → "bassdrive" */
+function siteName(url) {
+  if (!url) return "";
+  try {
+    const parts = new URL(url).hostname.toLowerCase().replace(/^www\./, "").split(".");
+    if (parts.length < 2) return "";
+    const i = parts.length >= 3 && parts[parts.length - 2].length <= 3 ? parts.length - 3 : parts.length - 2;
+    return SHARED_HOSTS.includes(parts[i]) ? "" : parts[i];
+  } catch {
+    return "";
+  }
+}
 
 function toRow(s) {
   const geo = s.geo_lat != null && s.geo_long != null && !(s.geo_lat === 0 && s.geo_long === 0);
@@ -66,10 +92,8 @@ function toRow(s) {
     s.stationuuid,
     clip(s.name, 120),
     s.url_resolved,
-    clip(s.favicon, 300),
-    clip(s.homepage, 200),
+    siteName(s.homepage) || siteName(s.url_resolved),
     (s.countrycode || "").toUpperCase(),
-    clip(s.country, 60),
     clip(s.state, 60),
     geo ? round(s.geo_lat) : null,
     geo ? round(s.geo_long) : null,
@@ -77,7 +101,6 @@ function toRow(s) {
     clip(s.language, 80),
     clip(s.codec, 12),
     s.bitrate || 0,
-    s.clickcount || 0,
     s.votes || 0,
     s.hls ? 1 : 0,
   ];
@@ -102,9 +125,13 @@ async function main() {
   }
   if (rows.length < 1000) throw new Error(`Only ${rows.length} stations: something's wrong, not overwriting`);
 
-  const json = JSON.stringify({ v: 1, at: new Date().toISOString(), fields: FIELDS, rows });
+  const at = new Date().toISOString();
+  const json = JSON.stringify({ v: 2, at, fields: FIELDS, rows });
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, json);
+  // A tiny note beside it: lets the app show real download progress, and
+  // tell whether the copy it saved last visit is still current
+  await writeFile(resolve(dirname(OUT), "stations.meta.json"), JSON.stringify({ at, bytes: Buffer.byteLength(json), count: rows.length }));
   console.log(
     `Wrote ${rows.length} stations (from ${seen}) to public/data/stations.json: ` +
       `${(json.length / 1024 / 1024).toFixed(1)} MB raw, in ${((Date.now() - started) / 1000).toFixed(0)}s`
