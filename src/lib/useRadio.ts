@@ -9,6 +9,14 @@ export type RadioStatus = "idle" | "tuning" | "playing" | "paused" | "error";
 const FADE_MS = 1400;
 /** Give up on a stream that hasn't started after this long */
 const START_TIMEOUT_MS = 12000;
+/** A station you picked yourself gets longer to start on a slow connection */
+const PATIENT_START_MS = 22000;
+/** After this long without sound, say the connection's slow */
+const SLOW_NOTE_MS = 8000;
+/** Silent this long mid-stream: reconnect */
+const STALL_MS = 10000;
+/** Stalls within this window count towards "your connection seems slow" */
+const STALL_WINDOW_MS = 5 * 60 * 1000;
 /** Stop auto-skipping after this many dead streams in a row */
 const MAX_FAILS = 6;
 
@@ -188,6 +196,13 @@ function silence(el: HTMLAudioElement) {
  * between stations flows instead of clicking. A stream that won't start is
  * reported through onFail, so the caller can tune somewhere else.
  */
+export interface TuneOptions {
+  /** A station you chose: give it longer to start before moving on */
+  patient?: boolean;
+  /** Reconnecting the same station: no dial static */
+  quiet?: boolean;
+}
+
 export function useRadio({
   onFail,
   dataSaver = false,
@@ -201,7 +216,7 @@ export function useRadio({
   // Which of the station's streams is playing (it may have backups)
   const streamIdx = useRef(0);
   const streamCount = useRef(1);
-  const tuneRef = useRef<(s: Station, idx?: number) => void>(() => {});
+  const tuneRef = useRef<(s: Station, idx?: number, opts?: TuneOptions) => void>(() => {});
   const decks = useRef<[HTMLAudioElement, HTMLAudioElement] | null>(null);
   const active = useRef(0);
   const token = useRef(0);
@@ -211,6 +226,19 @@ export function useRadio({
   const fadeEnds = useRef(0);
   const startTimer = useRef<number | undefined>();
   const fails = useRef(0);
+  // Weak-connection handling: a note while slow to start, reconnecting after
+  // stalls, and a suggestion to turn on Data saver if it keeps happening
+  const [slow, setSlow] = useState(false);
+  const [slowLink, setSlowLink] = useState(false);
+  const slowTimer = useRef<number | undefined>();
+  const stallTimer = useRef<number | undefined>();
+  const stallLog = useRef<number[]>([]);
+  const reconnecting = useRef(false);
+  const notePoorLink = () => {
+    const now = Date.now();
+    stallLog.current = [...stallLog.current.filter((t) => now - t < STALL_WINDOW_MS), now];
+    if (stallLog.current.length >= 3 && !saverRef.current) setSlowLink(true);
+  };
   const dial = useRef<DialStatic | null>(null);
   const meter = useRef(new LevelMeter());
   // Servers that refused the "let web pages read me" request: don't ask again
@@ -270,6 +298,9 @@ export function useRadio({
       const onPlaying = () => {
         if (deckToken.current[i] !== token.current) return;
         window.clearTimeout(startTimer.current);
+        window.clearTimeout(slowTimer.current);
+        window.clearTimeout(stallTimer.current);
+        setSlow(false);
         fails.current = 0;
         dial.current?.off(true);
         setStatus("playing");
@@ -284,11 +315,27 @@ export function useRadio({
           fades.current.push(fadeVolume(old, () => 0, FADE_MS, () => silenceDeck(oldIndex)));
           active.current = i;
           const s = stationRef.current;
-          if (s) countClick(s.id);
+          // A reconnect isn't a new listen
+          if (s && !reconnecting.current) countClick(s.id);
+          reconnecting.current = false;
         }
       };
       const onWaiting = () => {
-        if (deckToken.current[i] === token.current && i === active.current) setStatus("tuning");
+        if (deckToken.current[i] !== token.current || i !== active.current) return;
+        setStatus("tuning");
+        // The stream has stalled mid-play: if it's still silent after a
+        // while, reconnect (to a lighter version of the station if it keeps
+        // happening and there is one)
+        window.clearTimeout(stallTimer.current);
+        const t = token.current;
+        stallTimer.current = window.setTimeout(() => {
+          const s = stationRef.current;
+          if (token.current !== t || !s) return;
+          notePoorLink();
+          const lighter = stallLog.current.length >= 2 && streamIdx.current + 1 < streamCount.current;
+          reconnecting.current = true;
+          tuneRef.current(s, lighter ? streamIdx.current + 1 : streamIdx.current, { patient: true, quiet: true });
+        }, STALL_MS);
       };
       const onError = () => {
         if (deckToken.current[i] !== token.current) return;
@@ -365,8 +412,14 @@ export function useRadio({
 
     const attempt = (src: string, viaProxy: boolean) => {
       const h = new HlsLib({
-        maxBufferLength: 20,
+        // A deeper buffer and patient retries ride out a patchy connection
+        maxBufferLength: 30,
+        maxMaxBufferLength: 60,
         backBufferLength: 10,
+        fragLoadingMaxRetry: 6,
+        fragLoadingRetryDelay: 1000,
+        manifestLoadingMaxRetry: 4,
+        levelLoadingMaxRetry: 4,
         // Data saver: start on, and stay at, the lightest quality
         ...(saverRef.current ? { startLevel: 0, capLevelToPlayerSize: false } : {}),
       });
@@ -388,9 +441,12 @@ export function useRadio({
     attempt(st.url, false);
   };
 
-  const tune = useCallback((station: Station, idx = 0) => {
+  const tune = useCallback((station: Station, idx = 0, opts: TuneOptions = {}) => {
     const d = decks.current;
     if (!d) return;
+    window.clearTimeout(stallTimer.current);
+    window.clearTimeout(slowTimer.current);
+    setSlow(false);
     // The station may come in several versions: play the one that suits
     const streams = streamsFor(station, saverRef.current);
     const pick = streams[Math.min(idx, streams.length - 1)];
@@ -408,7 +464,11 @@ export function useRadio({
       duckRef.current = false;
       setDucked(false);
     }
-    if (staticRef.current) dial.current?.on(0.05 * volumeRef.current + 0.01);
+    // No dial static when quietly reconnecting the same station
+    if (staticRef.current && !opts.quiet) dial.current?.on(0.05 * volumeRef.current + 0.01);
+    slowTimer.current = window.setTimeout(() => {
+      if (token.current === t) setSlow(true);
+    }, SLOW_NOTE_MS);
 
     // If nothing is playing on the old deck there's nothing to fade from,
     // so the new one can come straight up
@@ -446,8 +506,10 @@ export function useRadio({
     }
     window.clearTimeout(startTimer.current);
     startTimer.current = window.setTimeout(() => {
-      if (token.current === t) fail();
-    }, START_TIMEOUT_MS);
+      if (token.current !== t) return;
+      notePoorLink();
+      fail();
+    }, opts.patient ? PATIENT_START_MS : START_TIMEOUT_MS);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   tuneRef.current = tune;
@@ -514,5 +576,5 @@ export function useRadio({
   /** How loud it is right now (0–1), or -1 if this station can't be measured */
   const level = useCallback(() => meter.current.read(), []);
 
-  return { station, status, volume, setVolume, ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level };
+  return { station, status, volume, setVolume, slow, slowLink, dismissSlowLink: () => setSlowLink(false), ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level };
 }

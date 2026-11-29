@@ -65,6 +65,7 @@ export interface HeardTrack extends Track {
 const POLL_MS = 25000;
 /** Checked more often while ad skip is on, to catch breaks quickly */
 const AD_POLL_MS = 10000;
+const SAVER_POLL_MS = 60000;
 const LOG_KEY = "stw.heard.v1";
 const LOG_MAX = 150;
 
@@ -110,11 +111,14 @@ function looksLikeSong(title: string, station: Station) {
  * data through the helper Worker every ~25 seconds while it plays. Each new
  * song goes into a "tracks heard" list kept on this device.
  */
-export function useNowPlaying(station: Station | null, playing: boolean, opts: { watchAds?: boolean } = {}) {
+export function useNowPlaying(station: Station | null, playing: boolean, opts: { watchAds?: boolean; saver?: boolean } = {}) {
   const [track, setTrack] = useState<Track | null>(null);
   // The station has flagged that an ad break is on (only some do)
   const [adBreak, setAdBreak] = useState(false);
-  const pollMs = opts.watchAds ? AD_POLL_MS : POLL_MS;
+  // Data saver checks titles less often (unless ad skip needs them)
+  const pollMs = opts.watchAds ? AD_POLL_MS : opts.saver ? SAVER_POLL_MS : POLL_MS;
+  const saverRef = useRef(!!opts.saver);
+  saverRef.current = !!opts.saver;
   const [log, setLog] = useState<HeardTrack[]>(readLog);
   const lastTitle = useRef<string | null>(null);
   // Stations that turned out not to send titles: don't keep asking
@@ -145,6 +149,8 @@ export function useNowPlaying(station: Station | null, playing: boolean, opts: {
         }
         misses = 0;
         const t = cleanTrack(data.title);
+        // Data saver: no album art downloads
+        if (saverRef.current) delete t.art;
         setTrack(t);
         // "Spot Block Start" → ads on; "Spot Block End" or a song → ads over
         if (isAdMarker(t.title)) setAdBreak(!/\b(end|ends|ended|over|finish(ed)?)\b/i.test(t.title));

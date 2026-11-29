@@ -176,7 +176,19 @@ export default function App() {
   // Data saver: lightest stream per station (remembered on this device)
   const [dataSaver, setDataSaverState] = useState(() => {
     try {
-      return localStorage.getItem("stw.datasaver") === "1";
+      const saved = localStorage.getItem("stw.datasaver");
+      if (saved !== null) return saved === "1";
+      // Never set here: follow the phone's own data-saving mode, if it has one on
+      return !!(navigator as NavigatorWithConnection).connection?.saveData;
+    } catch {
+      return false;
+    }
+  });
+  // A very slow connection (2G-like) on first look: suggest Data saver
+  const [netHint, setNetHint] = useState(() => {
+    try {
+      if (localStorage.getItem("stw.datasaver") !== null) return false;
+      return /^(slow-2g|2g)$/.test((navigator as NavigatorWithConnection).connection?.effectiveType || "");
     } catch {
       return false;
     }
@@ -275,7 +287,7 @@ export default function App() {
       /* fine */
     }
   };
-  const nowPlaying = useNowPlaying(radio.station, radio.status === "playing", { watchAds: adSkip !== "off" });
+  const nowPlaying = useNowPlaying(radio.station, radio.status === "playing", { watchAds: adSkip !== "off", saver: dataSaver });
   // "Listen anyway" for the break that's on now
   const [hearThisBreak, setHearThisBreak] = useState(false);
   useEffect(() => {
@@ -332,7 +344,8 @@ export default function App() {
     }
     played.current.add(s.id);
     if (user) radio.resetFails();
-    radio.tune(s);
+    // A station you picked yourself gets longer to start on a slow connection
+    radio.tune(s, 0, { patient: user && !drift });
     setFly({ lat: s.lat, lon: s.lon, id: ++flyId.current, slow: drift });
     setDriftStart(Date.now());
   };
@@ -595,6 +608,39 @@ export default function App() {
               onMove={loved.move}
             />
           )}
+          {radio.slow && radio.status === "tuning" && (
+            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-white/15 shadow-xl text-xs animate-in fade-in">
+              <span>Slow connection, still trying…</span>
+              <button onClick={() => onNext()} className="text-primary hover:underline underline-offset-2">
+                Try next
+              </button>
+            </div>
+          )}
+          {(radio.slowLink || netHint) && !dataSaver && (
+            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-white/15 shadow-xl text-xs animate-in fade-in">
+              <span>Your connection seems slow.</span>
+              <button
+                onClick={() => {
+                  setDataSaver(true);
+                  radio.dismissSlowLink();
+                  setNetHint(false);
+                }}
+                className="text-primary hover:underline underline-offset-2"
+              >
+                Turn on Data saver
+              </button>
+              <button
+                onClick={() => {
+                  radio.dismissSlowLink();
+                  setNetHint(false);
+                }}
+                className="text-muted-foreground hover:text-foreground"
+                aria-label="No thanks"
+              >
+                ×
+              </button>
+            </div>
+          )}
           {radio.ducked && (
             <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-white/15 shadow-xl text-xs animate-in fade-in">
               <span>Ad break: quieted till the music's back</span>
@@ -706,3 +752,6 @@ function cloudsAgo(time: string) {
   const h = Math.max(0, Math.round((Date.now() - new Date(time).getTime()) / 3600e3));
   return h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
 }
+
+/** The browser's network hints, where it offers them (Chrome on Android) */
+type NavigatorWithConnection = Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
