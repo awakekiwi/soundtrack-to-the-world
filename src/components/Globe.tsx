@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { localTime, subsolarPoint } from "@/lib/geo";
 import { levelForDistance, rankPopular, rankQuiet, revealLevels } from "@/lib/declutter";
 import { DetailPatch, NIGHT_TILES, detailLevel } from "@/lib/detailTiles";
+import PlaceLabels from "@/components/PlaceLabels";
 import { FAMILY_BY_ID, placeLine, type Station } from "@/lib/stations";
 
 // ---------------------------------------------------------------------------
@@ -27,6 +28,16 @@ export function latLongToVector3(lat: number, lon: number, radius: number) {
 function getSunDirection(out: THREE.Vector3) {
   const { lat, lon } = subsolarPoint();
   return out.copy(latLongToVector3(lat, lon, 1)).normalize();
+}
+
+/** The sun's direction, worked out at most once a minute */
+const sunCache = { at: 0, dir: new THREE.Vector3(1, 0, 0) };
+function sunNow() {
+  if (Date.now() - sunCache.at > 60e3) {
+    getSunDirection(sunCache.dir);
+    sunCache.at = Date.now();
+  }
+  return sunCache.dir;
 }
 
 // ---------------------------------------------------------------------------
@@ -858,9 +869,13 @@ export interface GlobeProps {
   liveClouds?: string;
   /** Called once the earth itself has loaded and is showing */
   onReady?: () => void;
+  /** Soft city and town names when zoomed in close */
+  placeNames?: boolean;
+  /** Called when this device is struggling to draw smoothly */
+  onStruggle?: () => void;
 }
 
-function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady }: GlobeProps) {
+function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle }: GlobeProps) {
   // Even-density thinning: once for everyone, and again among the matches
   // when a search or filter is on
   const rank = preferQuiet ? rankQuiet : rankPopular;
@@ -915,6 +930,15 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
       <Picker stations={stations} matchMask={matchMask} levels={levels} onHover={setHover} onSelect={onSelect} />
       <CameraRig flyTarget={flyTarget} drifting={drifting} />
       {clouds && cloudDive && <CloudDive />}
+      {placeNames && (
+        <PlaceLabels
+          earthRadius={EARTH_R}
+          toVec={latLongToVector3}
+          avoid={current ? latLongToVector3(current.lat, current.lon, DOT_R) : null}
+          sun={sunNow}
+        />
+      )}
+      {onStruggle && <QualityGuard onStruggle={onStruggle} />}
     </Canvas>
   );
 }
@@ -1075,6 +1099,33 @@ function CloudDive() {
       <shaderMaterial vertexShader={mistVertex} fragmentShader={mistFragment} uniforms={uniforms} transparent depthTest={false} depthWrite={false} />
     </mesh>
   );
+}
+
+/**
+ * Smoothness guard: if this device is struggling to draw the globe smoothly,
+ * ask for the extras to be dropped one at a time (place names, then the
+ * cloud dive, the clouds, the close-up imagery). Only ever steps down, and
+ * waits a while between steps.
+ */
+function QualityGuard({ onStruggle }: { onStruggle: () => void }) {
+  const t = useRef({ armedAt: 0, frames: 0, time: 0, cooldownUntil: 0 });
+  useFrame(({ clock }, dt) => {
+    const s = t.current;
+    const now = clock.elapsedTime;
+    if (!s.armedAt) s.armedAt = now + 8; // let loading settle first
+    if (now < s.armedAt || now < s.cooldownUntil || document.hidden || dt > 0.5) return;
+    s.frames++;
+    s.time += dt;
+    if (s.time < 4) return;
+    const fps = s.frames / s.time;
+    s.frames = 0;
+    s.time = 0;
+    if (fps < 24) {
+      s.cooldownUntil = now + 10;
+      onStruggle();
+    }
+  });
+  return null;
 }
 
 // A faint, static starfield far behind the globe

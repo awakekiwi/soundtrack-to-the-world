@@ -211,6 +211,26 @@ export default function App() {
       /* fine */
     }
   };
+  // Place names on the globe when zoomed in (remembered on this device)
+  const [placeNames, setPlaceNamesState] = useState(() => {
+    try {
+      return localStorage.getItem("stw.places") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const setPlaceNames = (on: boolean) => {
+    setPlaceNamesState(on);
+    try {
+      localStorage.setItem("stw.places", on ? "1" : "0");
+    } catch {
+      /* fine */
+    }
+  };
+  // Smoothness: 0 = everything; each step drops one extra when this device
+  // struggles (place names, cloud dive, clouds, close-up imagery)
+  const [quality, setQuality] = useState(0);
+
   const reduceMotion = useMemo(() => {
     try {
       return matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -524,9 +544,11 @@ export default function App() {
             drifting={drift}
             onSelect={onSelect}
             peekKey={peekKey}
-            clouds={clouds && !dataSaver}
-            cloudDive={!reduceMotion}
-            detailTiles={!dataSaver}
+            clouds={clouds && !dataSaver && quality < 3}
+            cloudDive={!reduceMotion && quality < 2}
+            detailTiles={!dataSaver && quality < 4}
+            placeNames={placeNames && quality < 1}
+            onStruggle={quality < 4 ? () => setQuality((q) => Math.min(4, q + 1)) : undefined}
             liveClouds={liveClouds}
             onReady={() => setGlobeReady(true)}
             getLevel={radio.level}
@@ -700,6 +722,10 @@ export default function App() {
             onAdSkip={setAdSkip}
             clouds={clouds}
             onClouds={setClouds}
+            placeNames={placeNames}
+            onPlaceNames={setPlaceNames}
+            reduced={quality > 0}
+            onRestoreEffects={() => setQuality(0)}
           />
         </div>
       )}

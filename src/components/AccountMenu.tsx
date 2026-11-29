@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Cloud, CloudOff, FlaskConical, Gauge, Crown, Loader2, LogOut, Mail, RefreshCw, UserRound, X } from "lucide-react";
+import { Check, Cloud, CloudOff, FlaskConical, Gauge, MapPin, Crown, Loader2, LogOut, Mail, RefreshCw, UserRound, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { SyncStatus } from "@/lib/useAccount";
 
@@ -19,6 +19,11 @@ interface Props {
   onAdSkip: (v: "off" | "quiet" | "hop") => void;
   clouds: boolean;
   onClouds: (on: boolean) => void;
+  placeNames: boolean;
+  onPlaceNames: (on: boolean) => void;
+  /** Some effects were switched off because this device was struggling */
+  reduced: boolean;
+  onRestoreEffects: () => void;
 }
 
 function ago(t: number | null) {
@@ -201,6 +206,23 @@ export default function AccountMenu(p: Props) {
               note={p.dataSaver ? "Off while Data saver is on." : "A drifting cloud layer, and a quick dive through it as you zoom in close."}
             />
           </div>
+          <div className="mt-3">
+            <Switch
+              on={p.placeNames}
+              onChange={p.onPlaceNames}
+              icon={<MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${p.placeNames ? "text-primary" : "text-muted-foreground"}`} />}
+              title="Place names"
+              note="Soft city and town names when you zoom in close."
+            />
+          </div>
+          {p.reduced && (
+            <div className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-[12px] text-muted-foreground leading-snug">
+              Some effects are paused to keep the globe smooth on this device.{" "}
+              <button onClick={p.onRestoreEffects} className="text-primary hover:underline underline-offset-2">
+                Turn them back on
+              </button>
+            </div>
+          )}
           {/* Experiments: newer ideas that may not always get it right */}
           <div className="mt-3 pt-3 border-t border-white/10">
             <div className="flex items-start gap-3">
