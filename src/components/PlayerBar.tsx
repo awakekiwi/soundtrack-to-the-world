@@ -1,4 +1,4 @@
-import { Check, Circle, ExternalLink, Heart, Share2, ListMusic, Loader2, Moon, Music2, Square, Pause, Play, Shuffle, SkipBack, Star, SkipForward, Sun, Volume2, VolumeX, Waves, Radio } from "lucide-react";
+import { AudioWaveform, Check, Circle, ExternalLink, Heart, Share2, ListMusic, Loader2, Moon, Music2, Square, Pause, Play, Shuffle, SkipBack, Star, SkipForward, Sun, Volume2, VolumeX, Waves, Radio } from "lucide-react";
 import { FAMILY_BY_ID, placeLine, type Station } from "@/lib/stations";
 import type { RadioStatus } from "@/lib/useRadio";
 import { isNightAt, localTime } from "@/lib/geo";
@@ -41,6 +41,9 @@ interface Props {
   onSurprise: () => void;
   drift: boolean;
   setDrift: (v: boolean) => void;
+  /** Visualiser mode: sound ripples across the earth */
+  visualiser: boolean;
+  setVisualiser: (v: boolean) => void;
   driftMinutes: number;
   setDriftMinutes: (m: number) => void;
   driftProgress: number;
@@ -224,6 +227,7 @@ export default function PlayerBar(p: Props) {
         <div className="hidden md:flex items-center gap-1 shrink-0 pl-1 border-l border-white/10">
           <RecordButton {...p} />
           <TracksButton {...p} compact />
+          <VisualiserButton {...p} compact />
           <button
             onClick={() => p.setDrift(!p.drift)}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs transition ${
@@ -296,6 +300,7 @@ export default function PlayerBar(p: Props) {
           </button>
         )}
         <div className="flex items-center gap-1 ml-auto">
+          <VisualiserButton {...p} compact />
           <RecordButton {...p} />
           <TracksButton {...p} />
           <button
@@ -307,6 +312,24 @@ export default function PlayerBar(p: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+function VisualiserButton(p: Props & { compact?: boolean }) {
+  const on = p.visualiser;
+  return (
+    <button
+      onClick={() => p.setVisualiser(!on)}
+      className={`tap flex items-center gap-1.5 rounded-full text-xs ring-1 transition active:scale-95 ${p.compact ? "p-2" : "px-3 py-1.5"} ${
+        on ? "bg-primary/20 text-primary ring-primary/50" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
+      }`}
+      title={on ? "Visualiser on: sound ripples across the earth (V)" : "Visualiser: let the sound ripple across the earth (V)"}
+      aria-label="Visualiser"
+      aria-pressed={on}
+    >
+      <AudioWaveform className="w-4 h-4" />
+      {!p.compact && "Visualiser"}
+    </button>
   );
 }
 

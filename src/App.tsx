@@ -717,6 +717,8 @@ export default function App() {
           onSurprise={onSurprise}
           drift={drift}
           setDrift={setDrift}
+          visualiser={visualiser}
+          setVisualiser={setVisualiser}
           driftMinutes={driftMinutes}
           setDriftMinutes={setDriftMinutes}
           driftProgress={driftProgress}
