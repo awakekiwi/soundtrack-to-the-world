@@ -99,20 +99,75 @@ async function staticClouds() {
   }
 }
 
+/**
+ * Satellites now and then send a frame with a few broken scan lines, which
+ * show up as long thin horizontal streaks. Score how streaky a frame is:
+ * the share of pixels that stand out sharply from the pixels just above and
+ * below them while matching their neighbours left and right.
+ */
+function streakiness(png) {
+  const d = png.data;
+  let hits = 0;
+  let seen = 0;
+  for (let y = 2; y < H - 2; y += 2) {
+    for (let x = 1; x < W - 1; x += 3) {
+      const i = (y * W + x) * 4;
+      if (d[i + 3] < 128) continue;
+      seen++;
+      const v = d[i];
+      const up = d[i - 2 * W * 4];
+      const down = d[i + 2 * W * 4];
+      const left = d[i - 4];
+      const right = d[i + 4];
+      const vertical = Math.abs(v - (up + down) / 2);
+      const horizontal = Math.abs(v - (left + right) / 2);
+      if (vertical > 35 && horizontal < 8) hits++;
+    }
+  }
+  return seen ? hits / seen : 1;
+}
+
+/** Remove thin horizontal streaks: a median over 5 pixels up and down */
+function scrubStreaks(png) {
+  const d = png.data;
+  const out = new Uint8Array(W * H);
+  const col = new Array(5);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      for (let k = -2; k <= 2; k++) {
+        const yy = Math.min(H - 1, Math.max(0, y + k));
+        col[k + 2] = d[(yy * W + x) * 4];
+      }
+      col.sort((a, b) => a - b);
+      out[y * W + x] = col[2];
+    }
+  }
+  for (let i = 0; i < W * H; i++) d[i * 4] = out[i];
+}
+
 async function main() {
   const started = Date.now();
   let png;
   let time;
+  let best = Infinity;
+  // The newest frame, unless it's noticeably streaky and an older one is cleaner
   for (const t of frameTimes()) {
     try {
-      png = await fetchFrame(t);
-      time = t;
-      break;
+      const frame = await fetchFrame(t);
+      const s = streakiness(frame);
+      console.log(`  clouds ${t}: streakiness ${(s * 100).toFixed(2)}%`);
+      if (s < best) {
+        best = s;
+        png = frame;
+        time = t;
+      }
+      if (s < 0.004) break;
     } catch (e) {
       console.log(`  clouds ${t}: ${e.message}`);
     }
   }
   if (!png) throw new Error("no recent cloud map available");
+  scrubStreaks(png);
 
   const fallback = await staticClouds();
   const out = Buffer.alloc(W * H * 4);
