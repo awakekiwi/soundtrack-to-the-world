@@ -642,7 +642,10 @@ export default function App() {
 
       {/* Top: title + tune panel (pointer-events only on the panels, so the
           globe underneath still drags) */}
-      <div className="absolute z-30 inset-x-3 top-3 bottom-[124px] md:bottom-[96px] flex flex-col gap-3 pointer-events-none">
+      <div
+        className="absolute z-30 inset-x-3 bottom-[124px] md:bottom-[96px] flex flex-col gap-3 pointer-events-none"
+        style={{ top: "calc(0.75rem + var(--sat))" }}
+      >
         <header className="px-1">
           <h1 className="font-display italic text-2xl sm:text-3xl leading-none tracking-tight text-foreground drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
             Soundtrack <span className="not-italic text-primary">to the</span> World
@@ -697,7 +700,7 @@ export default function App() {
       {/* Bottom: player */}
       <div
         className="absolute z-30 inset-x-3 bottom-3 pointer-events-none flex flex-col gap-2"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        style={{ paddingBottom: "var(--sab)" }}
       >
         <div className="w-full max-w-3xl mx-auto flex flex-col items-end gap-2">
           {timersOpen && (
@@ -812,7 +815,7 @@ export default function App() {
       </div>
       {/* Account (top right) */}
       {account.enabled && (
-        <div className="absolute z-40 top-3 right-3" style={{ marginTop: "env(safe-area-inset-top)" }}>
+        <div className="absolute z-40 top-3 right-3" style={{ marginTop: "var(--sat)" }}>
           <AccountMenu
             user={account.user}
             isPro={account.isPro}
