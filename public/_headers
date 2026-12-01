@@ -1,0 +1,8 @@
+# Cloudflare Pages headers. The Android app reads the fresh station list and
+# today's clouds from the website, so those files may be read by other origins.
+/data/*
+  Access-Control-Allow-Origin: *
+/textures/*
+  Access-Control-Allow-Origin: *
+/.well-known/*
+  Content-Type: application/json

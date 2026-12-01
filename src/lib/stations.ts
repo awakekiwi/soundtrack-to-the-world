@@ -1,4 +1,5 @@
 import { BUILTIN_STATIONS as EXTRA_STATIONS } from "./builtinStations";
+import { IS_NATIVE, bundledUrl, dataUrl } from "./native";
 import { COUNTRY_CENTRES, SPREAD_DEG } from "./countryCentres";
 import { PROXY_URL } from "./config";
 import { unstack } from "./declutter";
@@ -290,8 +291,19 @@ function countryName(code?: string) {
   }
 }
 
-const SNAPSHOT_URL = `${import.meta.env.BASE_URL}data/stations.json`;
-const META_URL = `${import.meta.env.BASE_URL}data/stations.meta.json`;
+// In the app these come fresh from the website, with the copy packed into
+// the app as a fallback when offline
+const SNAPSHOT_URL = dataUrl("data/stations.json");
+const META_URL = dataUrl("data/stations.meta.json");
+const fetchData = async (url: string, path: string) => {
+  try {
+    const r = await fetch(url, { cache: "no-cache" });
+    if (r.ok || !IS_NATIVE) return r;
+  } catch (e) {
+    if (!IS_NATIVE) throw e;
+  }
+  return fetch(bundledUrl(path));
+};
 /** Where the last downloaded list is kept on this device (Cache Storage) */
 const DATA_CACHE = "stw-data-v1";
 
@@ -303,7 +315,7 @@ interface SnapshotMeta {
 
 async function getMeta(): Promise<SnapshotMeta | null> {
   try {
-    const r = await fetch(META_URL, { cache: "no-cache" });
+    const r = await fetchData(META_URL, "data/stations.meta.json");
     return r.ok ? ((await r.json()) as SnapshotMeta) : null;
   } catch {
     return null;
@@ -312,7 +324,7 @@ async function getMeta(): Promise<SnapshotMeta | null> {
 
 /** Download the list, reporting progress (0–1) as it arrives */
 async function download(meta: SnapshotMeta | null, onProgress?: (p: number) => void): Promise<string | null> {
-  const res = await fetch(SNAPSHOT_URL, { cache: "no-cache" });
+  const res = await fetchData(SNAPSHOT_URL, "data/stations.json");
   if (!res.ok) return null;
   if (!res.body || !onProgress) return res.text();
   const total = meta?.bytes || 0;

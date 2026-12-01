@@ -1,0 +1,38 @@
+# One-off: makes the app's upload key (the key that signs each build before
+# it goes to Google Play). Run it once, after adding the three password
+# secrets described in ANDROID.md. Then download the result, keep upload.jks
+# somewhere safe, and paste upload.jks.b64.txt into the ANDROID_KEYSTORE_B64
+# secret. Delete the run afterwards (the run's ⋯ menu → Delete workflow run).
+name: Android upload key (run once)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Make the key
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ] || [ -z "$ALIAS" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD and ANDROID_KEY_ALIAS secrets first"; exit 1
+          fi
+          mkdir key
+          keytool -genkeypair -v -keystore key/upload.jks -storetype JKS -alias "$ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+            -dname "CN=Soundtrack to the World, O=Soundtrack to the World, C=NZ"
+          base64 -w0 key/upload.jks > key/upload.jks.b64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upload-key
+          path: key/
+          retention-days: 1

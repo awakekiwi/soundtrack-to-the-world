@@ -1,4 +1,4 @@
-import { AudioWaveform, Check, Circle, ExternalLink, Heart, Share2, ListMusic, Loader2, Moon, Music2, Square, Pause, Play, Shuffle, SkipBack, Star, SkipForward, Sun, Volume2, VolumeX, Waves, Radio } from "lucide-react";
+import { AlarmClock, AudioWaveform, Check, Circle, ExternalLink, Heart, Share2, ListMusic, Loader2, Moon, Music2, Square, Pause, Play, Shuffle, SkipBack, Star, SkipForward, Sun, Volume2, VolumeX, Waves, Radio } from "lucide-react";
 import { FAMILY_BY_ID, placeLine, type Station } from "@/lib/stations";
 import type { RadioStatus } from "@/lib/useRadio";
 import { isNightAt, localTime } from "@/lib/geo";
@@ -58,6 +58,11 @@ interface Props {
   /** Is the song playing now in your loved list? */
   trackLoved: boolean;
   onLoveTrack: () => void;
+  /** Sleep timer and alarm */
+  timersOpen: boolean;
+  onToggleTimers: () => void;
+  sleepMinutes: number;
+  alarmOn: boolean;
 }
 
 function ShareButton({ station }: { station: Station }) {
@@ -227,6 +232,7 @@ export default function PlayerBar(p: Props) {
         <div className="hidden md:flex items-center gap-1 shrink-0 pl-1 border-l border-white/10">
           <RecordButton {...p} />
           <TracksButton {...p} compact />
+          <TimersButton {...p} />
           <VisualiserButton {...p} compact />
           <button
             onClick={() => p.setDrift(!p.drift)}
@@ -301,8 +307,9 @@ export default function PlayerBar(p: Props) {
         )}
         <div className="flex items-center gap-1 ml-auto">
           <VisualiserButton {...p} compact />
-          <RecordButton {...p} />
-          <TracksButton {...p} />
+          <TimersButton {...p} />
+          <RecordButton {...p} compact />
+          <TracksButton {...p} compact />
           <button
             onClick={() => p.setStaticOn(!p.staticOn)}
             className={`px-1.5 py-1.5 ${p.staticOn ? "text-foreground/70" : "text-muted-foreground/50 line-through"}`}
@@ -312,6 +319,24 @@ export default function PlayerBar(p: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+function TimersButton(p: Props) {
+  const busy = p.sleepMinutes > 0;
+  return (
+    <button
+      onClick={p.onToggleTimers}
+      className={`tap relative flex items-center gap-1 rounded-full text-xs ring-1 transition active:scale-95 ${busy ? "px-2.5 py-2" : "p-2"} ${
+        p.timersOpen || busy ? "bg-primary/20 text-primary ring-primary/50" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
+      }`}
+      title={busy ? `Sleep timer: ${p.sleepMinutes} min left` : "Sleep timer and wake-up alarm"}
+      aria-label="Sleep timer and alarm"
+    >
+      <AlarmClock className="w-4 h-4" />
+      {busy && <span className="tabular-nums">{p.sleepMinutes}m</span>}
+      {p.alarmOn && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary" aria-hidden />}
+    </button>
   );
 }
 
@@ -333,20 +358,20 @@ function VisualiserButton(p: Props & { compact?: boolean }) {
   );
 }
 
-function RecordButton(p: Props) {
+function RecordButton(p: Props & { compact?: boolean }) {
   const on = !!p.recording;
   return (
     <button
       onClick={p.onRecord}
       disabled={!p.station && !on}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs ring-1 transition active:scale-95 disabled:opacity-35 ${
+      className={`flex items-center gap-1.5 ${p.compact && !on ? "p-2.5" : "px-3 py-1.5"} rounded-full text-xs ring-1 transition active:scale-95 disabled:opacity-35 ${
         on ? "bg-red-500/20 text-red-200 ring-red-400/60 animate-pulse" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
       }`}
       title={on ? "Stop and save the recording" : "Record this station"}
       aria-label={on ? "Stop recording" : "Record"}
     >
       {on ? <Square className="w-3 h-3 fill-current" /> : <Circle className="w-3.5 h-3.5 fill-red-500 text-red-500" />}
-      <span>{on ? "Stop" : "Rec"}</span>
+      {(!p.compact || on) && <span>{on ? "Stop" : "Rec"}</span>}
     </button>
   );
 }
@@ -355,7 +380,7 @@ function TracksButton(p: Props & { compact?: boolean }) {
   return (
     <button
       onClick={p.onToggleTracks}
-      className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs ring-1 transition active:scale-95 ${
+      className={`relative flex items-center gap-1.5 ${p.compact ? "p-2" : "px-3 py-1.5"} rounded-full text-xs ring-1 transition active:scale-95 ${
         p.tracksOpen ? "bg-white/15 text-foreground ring-white/30" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
       }`}
       title="Tracks heard"

@@ -28,6 +28,11 @@ import { GOOGLE_AUTH_ON } from "@/lib/config";
 import TracksPanel from "@/components/TracksPanel";
 import LoadingQuote from "@/components/LoadingQuote";
 import { useLoved } from "@/lib/useLoved";
+import { useSleep } from "@/lib/useSleep";
+import { useAlarm } from "@/lib/useAlarm";
+import { IS_NATIVE, SITE, dataUrl } from "@/lib/native";
+import { MediaSession } from "@capgo/capacitor-media-session";
+import TimersPanel from "@/components/TimersPanel";
 import { mergedInto } from "@/lib/dedupe";
 import { clearSharedParam, sharedStationId } from "@/lib/share";
 import { Notice, RecordingPill } from "@/components/RecordingPill";
@@ -262,7 +267,7 @@ export default function App() {
   // Today's real clouds (made at build time from EUMETSAT's satellite map)
   const [liveClouds, setLiveClouds] = useState<string | undefined>();
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data/clouds.json`, { cache: "no-cache" })
+    fetch(dataUrl("data/clouds.json"), { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => j?.time && setLiveClouds(j.time))
       .catch(() => {});
@@ -361,6 +366,24 @@ export default function App() {
   });
   const recorder = useRecorder();
   const [tracksOpen, setTracksOpen] = useState(false);
+  const [timersOpen, setTimersOpen] = useState(false);
+  const sleep = useSleep({ status: radio.status, volume: radio.volume, setVolume: radio.setVolume, pause: radio.pause });
+  // Wake-up alarm: tune in quietly and fade up over a minute
+  const wakeRamp = useRef<number | undefined>();
+  const alarm = useAlarm((st) => {
+    const s = st ?? favorites.favs[0] ?? radio.station;
+    if (!s) return;
+    window.clearInterval(wakeRamp.current);
+    const goal = radio.volume > 0.05 ? radio.volume : 0.75;
+    const started = Date.now();
+    radio.setVolume(goal * 0.08);
+    playRef.current(s, { user: true });
+    wakeRamp.current = window.setInterval(() => {
+      const k = Math.min(1, (Date.now() - started) / 60_000);
+      radio.setVolume(goal * (0.08 + 0.92 * k));
+      if (k >= 1) window.clearInterval(wakeRamp.current);
+    }, 1000);
+  });
   const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
     if (!recorder.rec) return;
@@ -520,24 +543,64 @@ export default function App() {
     [radio.station, details]
   );
 
+  // Lock screen, notification shade, headphones and car controls. In the app
+  // this also keeps the radio playing with the screen off.
+  const mediaActions = useRef({ next: onNext, back: onBack, pause: radio.pause, play: radio.toggle });
+  mediaActions.current = { next: onNext, back: onBack, pause: radio.pause, play: () => radio.status !== "playing" && radio.toggle() };
+  useEffect(() => {
+    const handlers: [Parameters<typeof MediaSession.setActionHandler>[0]["action"], () => void][] = [
+      ["play", () => mediaActions.current.play()],
+      ["pause", () => mediaActions.current.pause()],
+      ["stop", () => mediaActions.current.pause()],
+      ["nexttrack", () => mediaActions.current.next()],
+      ["previoustrack", () => mediaActions.current.back()],
+    ];
+    handlers.forEach(([action, fn]) => MediaSession.setActionHandler({ action }, fn).catch(() => {}));
+  }, []);
+  const mediaTitle = nowPlaying.track?.title;
   useEffect(() => {
     const s = shownStation;
-    if (!("mediaSession" in navigator) || !s) return;
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: nowPlaying.track?.title ?? s.name,
-        artist: nowPlaying.track ? s.name : [s.state, s.country].filter(Boolean).join(", "),
-        album: "Soundtrack to the World",
-        artwork: s.favicon ? [{ src: s.favicon, sizes: "192x192" }] : [],
-      });
-      navigator.mediaSession.setActionHandler("nexttrack", () => onNext());
-      navigator.mediaSession.setActionHandler("previoustrack", () => onBack());
-      navigator.mediaSession.setActionHandler("pause", () => radio.pause());
-      navigator.mediaSession.setActionHandler("play", () => radio.toggle());
-    } catch {
-      /* not supported here */
-    }
-  }); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!s) return;
+    const place = [s.state, s.country].filter(Boolean).join(", ");
+    MediaSession.setMetadata({
+      title: mediaTitle ?? s.name,
+      artist: mediaTitle ? s.name : place,
+      album: "Soundtrack to the World",
+      artwork: [
+        ...(s.favicon ? [{ src: s.favicon, sizes: "192x192" }] : []),
+        { src: IS_NATIVE ? `${SITE}/icon-512.png` : `${location.origin}${import.meta.env.BASE_URL}icon-512.png`, sizes: "512x512", type: "image/png" },
+      ],
+    }).catch(() => {});
+  }, [shownStation?.id, shownStation?.favicon, mediaTitle]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const st = radio.status === "playing" || radio.status === "tuning" ? "playing" : radio.station ? "paused" : "none";
+    MediaSession.setPlaybackState({ playbackState: st }).catch(() => {});
+  }, [radio.status, radio.station]);
+
+  // Android back button: close an open panel, otherwise step out to the
+  // home screen with the radio still playing (rather than quitting)
+  const panelsOpen = useRef(false);
+  panelsOpen.current = tracksOpen || timersOpen;
+  useEffect(() => {
+    if (!IS_NATIVE) return;
+    let sub: { remove: () => void } | undefined;
+    let live = true;
+    import("@capacitor/app").then(({ App: CapApp }) =>
+      CapApp.addListener("backButton", () => {
+        if (panelsOpen.current) {
+          setTracksOpen(false);
+          setTimersOpen(false);
+        } else CapApp.minimizeApp();
+      }).then((h) => {
+        if (live) sub = h;
+        else h.remove();
+      })
+    );
+    return () => {
+      live = false;
+      sub?.remove();
+    };
+  }, []);
 
   // ---- render ------------------------------------------------------------
   const subtitle =
@@ -637,6 +700,19 @@ export default function App() {
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="w-full max-w-3xl mx-auto flex flex-col items-end gap-2">
+          {timersOpen && (
+            <TimersPanel
+              onClose={() => setTimersOpen(false)}
+              sleep={sleep}
+              alarm={alarm.alarm}
+              setAlarm={alarm.setAlarm}
+              next={alarm.next}
+              problem={alarm.problem}
+              allowExact={alarm.allowExact}
+              current={shownStation}
+              favs={favorites.favs}
+            />
+          )}
           {tracksOpen && (
             <TracksPanel
               log={nowPlaying.log}
@@ -698,7 +774,17 @@ export default function App() {
           recording={recorder.rec}
           onRecord={onRecord}
           tracksOpen={tracksOpen}
-          onToggleTracks={() => setTracksOpen((o) => !o)}
+          onToggleTracks={() => {
+            setTracksOpen((o) => !o);
+            setTimersOpen(false);
+          }}
+          timersOpen={timersOpen}
+          onToggleTimers={() => {
+            setTimersOpen((o) => !o);
+            setTracksOpen(false);
+          }}
+          sleepMinutes={sleep.active ? sleep.minutesLeft : 0}
+          alarmOn={alarm.alarm.on}
           trackCount={nowPlaying.log.length}
           isFav={!!radio.station && favorites.ids.has(radio.station.id)}
           onToggleFav={() => radio.station && favorites.toggle(radio.station)}

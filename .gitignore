@@ -8,3 +8,4 @@ worker/.wrangler
 public/data/
 # Made on each build (scripts/build-clouds.mjs)
 public/textures/clouds-live.jpg
+_to_delete/

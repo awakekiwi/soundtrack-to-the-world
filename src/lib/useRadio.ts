@@ -173,15 +173,26 @@ function fadeVolume(el: HTMLAudioElement, to: () => number, ms: number, done?: (
   const from = el.volume;
   const start = performance.now();
   let raf = 0;
+  let timer = 0;
+  // Animation frames stop while the phone is locked or the app is in the
+  // background, which would leave a station silent mid-crossfade; timers
+  // keep going (if slower), and the fade is worked out from the clock
+  const next = () => {
+    if (document.hidden) timer = window.setTimeout(() => step(performance.now()), 100);
+    else raf = requestAnimationFrame(step);
+  };
   const step = (now: number) => {
     const t = Math.min((now - start) / ms, 1);
     const eased = t * t * (3 - 2 * t);
     el.volume = Math.max(0, Math.min(1, from + (to() - from) * eased));
-    if (t < 1) raf = requestAnimationFrame(step);
+    if (t < 1) next();
     else done?.();
   };
-  raf = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(raf);
+  next();
+  return () => {
+    cancelAnimationFrame(raf);
+    window.clearTimeout(timer);
+  };
 }
 
 function silence(el: HTMLAudioElement) {

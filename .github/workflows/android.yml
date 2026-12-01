@@ -1,0 +1,75 @@
+# Builds the Android app. Run it from GitHub: Actions → "Android app" →
+# Run workflow. When it's done, the build's page has two downloads:
+#   app-release.aab  → upload this to Google Play
+#   app-release.apk  → install this straight onto your phone to try it
+# One-time setup (repo variables and the signing key): see ANDROID.md
+name: Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version name people see (e.g. 1.0.1)"
+        required: true
+        default: "1.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the site (with a fresh station list and clouds packed in)
+        env:
+          VITE_PROXY_URL: ${{ vars.VITE_PROXY_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_GOOGLE_AUTH: ${{ vars.VITE_GOOGLE_AUTH }}
+        run: |
+          node scripts/build-snapshot.mjs
+          npm run build
+
+      - name: Copy it into the Android project
+        run: npx cap sync android
+
+      - name: Unpack the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::No ANDROID_KEYSTORE_B64 secret yet (see ANDROID.md)"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+
+      - name: Build
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # Each build gets a higher number, as Google Play requires
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ inputs.version }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soundtrack-to-the-world-${{ inputs.version }}-build${{ github.run_number }}
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

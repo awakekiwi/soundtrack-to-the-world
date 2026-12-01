@@ -1,4 +1,5 @@
 import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
+import { dataUrl } from "@/lib/native";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -1043,7 +1044,7 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
 
 const CLOUD_TEX = `${import.meta.env.BASE_URL}textures/clouds.jpg`;
 /** Today's real clouds, when the build made them (scripts/build-clouds.mjs) */
-export const LIVE_CLOUD_TEX = `${import.meta.env.BASE_URL}textures/clouds-live.jpg`;
+export const LIVE_CLOUD_TEX = dataUrl("textures/clouds-live.jpg");
 const CLOUD_R = EARTH_R * 1.012;
 /** Camera distance where the dive happens (just inside plane height) */
 const DIVE_AT = 2.75;

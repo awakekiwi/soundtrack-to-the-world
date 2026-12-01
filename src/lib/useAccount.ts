@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { ACCOUNTS_ON, SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
+import { AUTH_RETURN, IS_NATIVE } from "./native";
 import type { Station } from "./stations";
 import type { HeardTrack } from "./useNowPlaying";
 import type { LovedTrack } from "./useLoved";
@@ -35,7 +36,9 @@ function getClient() {
   return clientPromise;
 }
 
-const redirectTo = () => `${location.origin}${import.meta.env.BASE_URL}`;
+// The app can't receive a web address back, so sign-ins return to it
+// through its own link scheme instead (com.soundtracktotheworld.app://auth)
+const redirectTo = () => (IS_NATIVE ? AUTH_RETURN : `${location.origin}${import.meta.env.BASE_URL}`);
 
 /** Was someone signed in here before, or are we arriving back from a sign-in link? */
 function shouldBoot() {
@@ -71,6 +74,35 @@ export function useAccount() {
     if (ACCOUNTS_ON && shouldBoot()) boot().catch(() => {});
   }, [boot]);
 
+  // In the app: a sign-in (Google, or a link from the email) comes back as
+  // com.soundtracktotheworld.app://auth#access_token=…; finish signing in here
+  useEffect(() => {
+    if (!IS_NATIVE || !ACCOUNTS_ON) return;
+    let live = true;
+    let sub: { remove: () => void } | undefined;
+    const finish = async (url?: string) => {
+      if (!url?.startsWith(AUTH_RETURN)) return;
+      import("@capacitor/browser").then(({ Browser }) => Browser.close()).catch(() => {});
+      const params = new URLSearchParams(url.split("#")[1] || url.split("?")[1] || "");
+      const access_token = params.get("access_token");
+      const refresh_token = params.get("refresh_token");
+      if (!access_token || !refresh_token) return;
+      const c = await boot();
+      await c.auth.setSession({ access_token, refresh_token });
+    };
+    import("@capacitor/app").then(async ({ App }) => {
+      const h = await App.addListener("appUrlOpen", (e) => finish(e.url));
+      if (live) sub = h;
+      else h.remove();
+      // Opened cold by the link
+      App.getLaunchUrl().then((l) => finish(l?.url)).catch(() => {});
+    });
+    return () => {
+      live = false;
+      sub?.remove();
+    };
+  }, [boot]);
+
   // Pro is only ever switched on by the payment system (see supabase/schema.sql)
   useEffect(() => {
     if (!client || !user) {
@@ -96,6 +128,15 @@ export function useAccount() {
 
   const signInGoogle = useCallback(async () => {
     const c = await boot();
+    if (IS_NATIVE) {
+      // Google won't sign in inside an app's web view: open the system
+      // browser instead, and it hands back to the app when done
+      const { data, error } = await c.auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo(), skipBrowserRedirect: true } });
+      if (error || !data.url) return error?.message ?? "Couldn't start Google sign-in";
+      const { Browser } = await import("@capacitor/browser");
+      await Browser.open({ url: data.url, presentationStyle: "popover" });
+      return null;
+    }
     const { error } = await c.auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo() } });
     return error?.message ?? null;
   }, [boot]);
