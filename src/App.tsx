@@ -35,7 +35,7 @@ import { MediaSession } from "@capgo/capacitor-media-session";
 import TimersPanel from "@/components/TimersPanel";
 import { mergedInto } from "@/lib/dedupe";
 import { clearSharedParam, sharedStationId } from "@/lib/share";
-import { Notice, RecordingPill } from "@/components/RecordingPill";
+import { Notice, RecordingConsent, RecordingPill, REC_OK_KEY } from "@/components/RecordingPill";
 import PlayerBar from "@/components/PlayerBar";
 import TunePanel from "@/components/TunePanel";
 import type { FlyTarget } from "@/components/Globe";
@@ -390,9 +390,30 @@ export default function App() {
     const t = window.setInterval(() => setTick(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [recorder.rec]);
+  // The first recording asks you to agree it's for personal listening only
+  const [recAsk, setRecAsk] = useState(false);
+  const recOk = () => {
+    try {
+      return localStorage.getItem(REC_OK_KEY) === "1";
+    } catch {
+      return false;
+    }
+  };
   const onRecord = () => {
     if (recorder.rec) recorder.stop();
-    else if (radio.station) recorder.start(radio.station);
+    else if (radio.station) {
+      if (recOk()) recorder.start(radio.station);
+      else setRecAsk(true);
+    }
+  };
+  const agreeRecord = () => {
+    try {
+      localStorage.setItem(REC_OK_KEY, "1");
+    } catch {
+      /* asks again next time */
+    }
+    setRecAsk(false);
+    if (radio.station) recorder.start(radio.station);
   };
 
   const play = (s: Station, { user = false, record = true } = {}) => {
@@ -770,6 +791,9 @@ export default function App() {
             </div>
           )}
           {recorder.error && <Notice text={recorder.error} onClose={recorder.clearError} />}
+          {recAsk && radio.station && !recorder.rec && (
+            <RecordingConsent station={radio.station.name} onAgree={agreeRecord} onCancel={() => setRecAsk(false)} />
+          )}
           {recorder.rec && <RecordingPill rec={recorder.rec} now={tick} onStop={recorder.stop} onDiscard={recorder.discard} />}
         </div>
         <PlayerBar
