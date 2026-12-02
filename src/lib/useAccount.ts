@@ -53,6 +53,9 @@ function shouldBoot() {
 export function useAccount() {
   const [user, setUser] = useState<User | null>(null);
   const [isPro, setIsPro] = useState(false);
+  // Bumped to look again (e.g. just after paying: the webhook takes a moment)
+  const [proCheck, setProCheck] = useState(0);
+  const refreshPro = useCallback(() => setProCheck((n) => n + 1), []);
   const [client, setClient] = useState<SupabaseClient | null>(null);
   const listening = useRef(false);
 
@@ -115,7 +118,7 @@ export function useAccount() {
       .eq("user_id", user.id)
       .maybeSingle()
       .then(({ data }) => setIsPro(!!data));
-  }, [client, user]);
+  }, [client, user, proCheck]);
 
   const signInEmail = useCallback(
     async (email: string) => {
@@ -152,7 +155,7 @@ export function useAccount() {
     }
   }, []);
 
-  return { enabled: ACCOUNTS_ON, user, isPro, client, signInEmail, signInGoogle, signOut };
+  return { enabled: ACCOUNTS_ON, user, isPro, refreshPro, client, signInEmail, signInGoogle, signOut };
 }
 
 // ---------------------------------------------------------------------------

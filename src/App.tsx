@@ -36,6 +36,7 @@ import TimersPanel from "@/components/TimersPanel";
 import { CastButton, CastPill } from "@/components/CastButton";
 import { useCast } from "@/lib/useCast";
 import { usePro } from "@/lib/pro";
+import ProPanel, { SmallPrint } from "@/components/ProPanel";
 import { mergedInto } from "@/lib/dedupe";
 import { clearSharedParam, sharedStationId } from "@/lib/share";
 import { Notice, RecordingConsent, RecordingPill, REC_OK_KEY } from "@/components/RecordingPill";
@@ -332,6 +333,22 @@ export default function App() {
       /* fine */
     }
   };
+  // The Pro panel (also opens from a link: ?pro, or ?pro=thanks after paying)
+  const [proOpen, setProOpen] = useState(() => new URLSearchParams(location.search).has("pro"));
+  const [proThanks, setProThanks] = useState(() => new URLSearchParams(location.search).get("pro") === "thanks");
+  const [signInSignal, setSignInSignal] = useState(0);
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has("pro")) return;
+    const u = new URL(location.href);
+    u.searchParams.delete("pro");
+    window.history.replaceState(null, "", u);
+  }, []);
+  // After paying: Paddle tells our server, which switches Pro on; look a few times
+  const onBought = () => {
+    setProThanks(true);
+    [2000, 6000, 15000, 40000].forEach((ms) => window.setTimeout(account.refreshPro, ms));
+  };
+
   // Casting to a speaker or TV (Pro)
   const pro = usePro();
   const cast = useCast(pro.has("cast"));
@@ -881,26 +898,41 @@ export default function App() {
             onVisualiser={setVisualiser}
             reduced={quality > 0}
             onRestoreEffects={() => setQuality(0)}
+            onPro={() => setProOpen(true)}
+            openSignal={signInSignal}
           />
         </div>
       )}
 
-      {/* Map credit (the 8K maps' licence asks for one) */}
-      <a
-        href="https://www.solarsystemscope.com/textures/"
-        target="_blank"
-        rel="noreferrer"
-        className={`hidden sm:block absolute z-20 right-3 text-[10px] text-muted-foreground/50 hover:text-muted-foreground ${
-          account.enabled ? "top-[60px]" : "top-3"
-        }`}
+      {proOpen && (
+        <ProPanel
+          onClose={() => setProOpen(false)}
+          isPro={account.isPro}
+          user={account.user ? { id: account.user.id, email: account.user.email ?? undefined } : null}
+          onSignIn={() => {
+            setProOpen(false);
+            setSignInSignal((n) => n + 1);
+          }}
+          onBought={onBought}
+          thanks={proThanks}
+        />
+      )}
+
+      {/* Map credit (the 8K maps' licence asks for one), and the site's small print */}
+      <div
+        className={`hidden sm:block absolute z-20 right-3 text-[10px] text-right text-muted-foreground/50 ${account.enabled ? "top-[60px]" : "top-3"}`}
+        style={{ marginTop: "var(--sat)" }}
       >
-        Earth maps: NASA · Solar System Scope (CC BY 4.0)
-        {liveClouds && clouds && !dataSaver && (
-          <span className="block text-right" title={`Satellite clouds from ${new Date(liveClouds).toUTCString()}`}>
-            Clouds {cloudsAgo(liveClouds)}: contains modified EUMETSAT Meteosat data {new Date(liveClouds).getUTCFullYear()}
-          </span>
-        )}
-      </a>
+        <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer" className="hover:text-muted-foreground">
+          Earth maps: NASA · Solar System Scope (CC BY 4.0)
+          {liveClouds && clouds && !dataSaver && (
+            <span className="block" title={`Satellite clouds from ${new Date(liveClouds).toUTCString()}`}>
+              Clouds {cloudsAgo(liveClouds)}: contains modified EUMETSAT Meteosat data {new Date(liveClouds).getUTCFullYear()}
+            </span>
+          )}
+        </a>
+        <SmallPrint onPro={() => setProOpen(true)} className="block mt-0.5" />
+      </div>
 
       {adding && (
         <AddStationDialog

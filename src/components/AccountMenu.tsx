@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AudioWaveform, Check, Cloud, CloudOff, FlaskConical, Gauge, MapPin, Crown, Loader2, LogOut, Mail, RefreshCw, UserRound, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { SyncStatus } from "@/lib/useAccount";
+import { SmallPrint } from "./ProPanel";
 
 interface Props {
   user: User | null;
@@ -26,6 +27,10 @@ interface Props {
   /** Some effects were switched off because this device was struggling */
   reduced: boolean;
   onRestoreEffects: () => void;
+  /** Open the Pro panel */
+  onPro: () => void;
+  /** Changes whenever something asks for the menu to open (e.g. "sign in to get Pro") */
+  openSignal?: number;
 }
 
 function ago(t: number | null) {
@@ -48,6 +53,9 @@ function GoogleMark() {
 /** Top-right account button: sign in to sync favourites, stations and tracks */
 export default function AccountMenu(p: Props) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (p.openSignal) setOpen(true);
+  }, [p.openSignal]);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -119,10 +127,6 @@ export default function AccountMenu(p: Props) {
                 </button>
               </div>
               <p className="text-[12px] text-muted-foreground">Favourites, stations you've added and tracks heard follow you to any device you sign in on.</p>
-              <div className="flex items-center gap-2 rounded-xl ring-1 ring-white/10 px-3 py-2 text-[13px]">
-                <Crown className={`w-4 h-4 ${p.isPro ? "text-amber-300" : "text-muted-foreground"}`} />
-                {p.isPro ? "Pro: thank you!" : "Pro upgrade coming soon"}
-              </div>
               <button
                 onClick={() => {
                   p.onSignOut();
@@ -179,6 +183,19 @@ export default function AccountMenu(p: Props) {
               )}
             </div>
           )}
+          <button
+            onClick={() => {
+              setOpen(false);
+              p.onPro();
+            }}
+            className={`mt-3 w-full flex items-center gap-2 rounded-xl ring-1 px-3 py-2.5 text-[13px] text-left transition ${
+              p.isPro ? "ring-amber-300/30 bg-amber-300/5" : "ring-primary/30 bg-primary/5 hover:bg-primary/10"
+            }`}
+          >
+            <Crown className={`w-4 h-4 shrink-0 ${p.isPro ? "text-amber-300" : "text-primary"}`} />
+            <span className="flex-1">{p.isPro ? "Pro: thank you!" : "Get Pro"}</span>
+            {!p.isPro && <span className="text-[11px] text-muted-foreground">pay once, keep forever</span>}
+          </button>
           {/* Settings that apply signed in or not */}
           <div className="mt-4 pt-3 border-t border-white/10">
             <button
@@ -259,6 +276,7 @@ export default function AccountMenu(p: Props) {
               </div>
             </div>
           </div>
+          <SmallPrint className="block mt-4 pt-3 border-t border-white/10 text-[11px] text-muted-foreground/70 text-center" />
         </div>
       )}
     </div>
