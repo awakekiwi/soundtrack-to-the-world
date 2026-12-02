@@ -33,6 +33,9 @@ import { useAlarm } from "@/lib/useAlarm";
 import { IS_NATIVE, SITE, dataUrl } from "@/lib/native";
 import { MediaSession } from "@capgo/capacitor-media-session";
 import TimersPanel from "@/components/TimersPanel";
+import { CastButton, CastPill } from "@/components/CastButton";
+import { useCast } from "@/lib/useCast";
+import { usePro } from "@/lib/pro";
 import { mergedInto } from "@/lib/dedupe";
 import { clearSharedParam, sharedStationId } from "@/lib/share";
 import { Notice, RecordingConsent, RecordingPill, REC_OK_KEY } from "@/components/RecordingPill";
@@ -329,7 +332,10 @@ export default function App() {
       /* fine */
     }
   };
-  const nowPlaying = useNowPlaying(radio.station, radio.status === "playing", { watchAds: adSkip !== "off", saver: dataSaver });
+  // Casting to a speaker or TV (Pro)
+  const pro = usePro();
+  const cast = useCast(pro.has("cast"));
+  const nowPlaying = useNowPlaying(radio.station, radio.status === "playing" || cast.on, { watchAds: adSkip !== "off", saver: dataSaver });
   // "Listen anyway" for the break that's on now
   const [hearThisBreak, setHearThisBreak] = useState(false);
   useEffect(() => {
@@ -368,6 +374,14 @@ export default function App() {
   const [tracksOpen, setTracksOpen] = useState(false);
   const [timersOpen, setTimersOpen] = useState(false);
   const sleep = useSleep({ status: radio.status, volume: radio.volume, setVolume: radio.setVolume, pause: radio.pause });
+  // While casting, the speaker plays and the phone/computer stays quiet:
+  // whatever you tune to goes to the speaker instead
+  useEffect(() => {
+    if (!cast.on || !radio.station) return;
+    cast.load(radio.station, nowPlaying.track?.title);
+    if (radio.status === "playing" || radio.status === "tuning") radio.pause();
+  }, [cast.on, radio.station?.id, radio.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Wake-up alarm: tune in quietly and fade up over a minute
   const wakeRamp = useRef<number | undefined>();
   const alarm = useAlarm((st) => {
@@ -791,6 +805,8 @@ export default function App() {
             </div>
           )}
           {recorder.error && <Notice text={recorder.error} onClose={recorder.clearError} />}
+          {cast.error && <Notice text={cast.error} onClose={cast.clearError} />}
+          {cast.on && <CastPill device={cast.device} station={radio.station?.name} onStop={cast.stop} />}
           {recAsk && radio.station && !recorder.rec && (
             <RecordingConsent station={radio.station.name} onAgree={agreeRecord} onCancel={() => setRecAsk(false)} />
           )}
@@ -838,6 +854,9 @@ export default function App() {
         />
       </div>
       {/* Account (top right) */}
+      <div className={`absolute z-40 top-3 ${account.enabled ? "right-[3.75rem]" : "right-3"}`} style={{ marginTop: "var(--sat)" }}>
+        <CastButton state={cast.state} device={cast.device} onStart={cast.start} onStop={cast.stop} />
+      </div>
       {account.enabled && (
         <div className="absolute z-40 top-3 right-3" style={{ marginTop: "var(--sat)" }}>
           <AccountMenu

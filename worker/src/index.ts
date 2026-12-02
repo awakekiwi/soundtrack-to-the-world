@@ -345,12 +345,16 @@ async function handleHls(req: Request, origin: string) {
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const origin = allowedOrigin(req, env);
+    const path = new URL(req.url).pathname;
+    // Speakers and TVs we cast to fetch the audio themselves, from their own
+    // origin (or none), so the audio relays answer anyone; titles (/meta)
+    // stay for the site and app only
+    const relay = path === "/stream" || path === "/hls";
+    const origin = allowedOrigin(req, env) ?? (relay ? "*" : null);
     if (!origin) return new Response("Not allowed", { status: 403 });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin, { "Access-Control-Max-Age": "86400" }) });
     if (req.method !== "GET") return json(origin, { error: "GET only" }, 405);
 
-    const path = new URL(req.url).pathname;
     try {
       if (path === "/meta") return await handleMeta(req, origin, ctx);
       if (path === "/stream") return await handleStream(req, origin);
