@@ -1028,7 +1028,9 @@ function CameraRig({
     if (!glideTo) {
       if (glide.current) stopGlide();
     } else if (!glide.current) {
-      if (!anim.current && !flyTarget && !drifting && now - lastInput.current > GLIDE_IDLE_MS) {
+      // (flyTarget stays set after landing, so finished flights are told
+      // apart by anim, which clears when the camera arrives)
+      if (!anim.current && !drifting && now - lastInput.current > GLIDE_IDLE_MS) {
         glide.current = { phase: "up", until: 0 };
         setGliding(true);
         leg(topDist(), GLIDE_UP_MS);
