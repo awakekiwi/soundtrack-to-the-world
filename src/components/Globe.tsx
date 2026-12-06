@@ -801,6 +801,76 @@ export interface FlyTarget {
   slow?: boolean;
 }
 
+
+// ---------------------------------------------------------------------------
+// The signal sweep: when the idle glide reaches the top and the whole planet
+// is in view, one soft wave leaves the playing station and rolls right
+// round the world, closing in on the far side (its signal reaching everyone)
+// ---------------------------------------------------------------------------
+
+const SWEEP_MS = 9000;
+
+const sweepVertex = `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const sweepFragment = `
+  uniform vec3 uSrc;
+  uniform vec3 uColor;
+  uniform float uT;      // 0 → 1 across the trip
+  varying vec3 vDir;
+  void main() {
+    // How far round the world this point is from the station (0 → π)
+    float ang = acos(clamp(dot(vDir, uSrc), -1.0, 1.0));
+    // The wave's front travels from the station to the far side, eased
+    float e = 0.5 - 0.5 * cos(3.14159265 * uT);
+    float front = e * 3.14159265;
+    // A soft band, a little wider on the open ocean than at the start
+    float w = 0.05 + 0.1 * sin(3.14159265 * e);
+    float band = exp(-pow((ang - front) / w, 2.0));
+    // A faint wash left behind, so you can tell it has passed
+    float wake = 0.12 * smoothstep(front - 0.6, front, ang) * step(ang, front);
+    float fade = sin(3.14159265 * uT);
+    float a = (band * 0.75 + wake) * fade;
+    gl_FragColor = vec4(uColor * a, a);
+  }
+`;
+
+function SignalSweep({ station, startRef }: { station: Station; startRef: React.MutableRefObject<number> }) {
+  const mesh = useRef<THREE.Mesh>(null);
+  const uniforms = useMemo(
+    () => ({ uSrc: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color() }, uT: { value: 0 } }),
+    []
+  );
+  useEffect(() => {
+    uniforms.uSrc.value.copy(latLongToVector3(station.lat, station.lon, 1).normalize());
+    uniforms.uColor.value.set(FAMILY_BY_ID[station.family].color);
+  }, [station, uniforms]);
+  useFrame(() => {
+    const t = (performance.now() - startRef.current) / SWEEP_MS;
+    const on = startRef.current > 0 && t >= 0 && t <= 1;
+    if (mesh.current) mesh.current.visible = on;
+    if (on) uniforms.uT.value = t;
+  });
+  return (
+    <mesh ref={mesh} visible={false} renderOrder={4}>
+      <sphereGeometry args={[EARTH_R * 1.004, 96, 64]} />
+      <shaderMaterial
+        vertexShader={sweepVertex}
+        fragmentShader={sweepFragment}
+        uniforms={uniforms}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </mesh>
+  );
+}
+
+// ---------------------------------------------------------------------------
 /**
  * Where a flight ends: about the view from a plane, a region rather than
  * streets. A bit higher on narrow phone screens so the surroundings fit.
@@ -815,9 +885,69 @@ const CRUISE_MAX = 10;
 // Gentle at both ends: starts from rest and settles to rest
 const easeInOutSine = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
-function CameraRig({ flyTarget, drifting }: { flyTarget: FlyTarget | null; drifting: boolean }) {
+// The idle glide: while a station plays and nobody's touched anything for a
+// while, the camera slowly rises until the whole planet is in view (the
+// little station sending its signal out to the world), lingers, then sinks
+// back down close to it, and after a while does it again. Any touch, drag,
+// scroll or key stops it on the spot.
+const GLIDE_IDLE_MS = 45_000;
+const GLIDE_UP_MS = 24_000;
+const GLIDE_TOP_MS = 12_000;
+const GLIDE_DOWN_MS = 28_000;
+const GLIDE_LOW_MS = 50_000;
+const GLIDE_LOW = 2.45;
+
+function CameraRig({
+  flyTarget,
+  drifting,
+  glideTo,
+  sweepRef,
+}: {
+  flyTarget: FlyTarget | null;
+  drifting: boolean;
+  /** The playing station (glide only while something's playing) */
+  glideTo?: { lat: number; lon: number } | null;
+  /** Set to the time the signal sweep should start */
+  sweepRef?: React.MutableRefObject<number>;
+}) {
   const controls = useRef<any>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
   const { camera, gl } = useThree();
+  const lastInput = useRef(performance.now());
+  const glide = useRef<{ phase: "up" | "top" | "down" | "low"; until: number } | null>(null);
+  const [gliding, setGliding] = useState(false);
+  const stopGlide = () => {
+    lastInput.current = performance.now();
+    if (glide.current) {
+      glide.current = null;
+      setGliding(false);
+    }
+  };
+
+  // Anything you do counts as not idle
+  useEffect(() => {
+    const el = gl.domElement;
+    const poke = () => {
+      const wasGliding = !!glide.current;
+      stopGlide();
+      if (wasGliding && anim.current) {
+        anim.current = null;
+        if (controls.current) controls.current.enabled = true;
+      }
+    };
+    el.addEventListener("pointerdown", poke);
+    el.addEventListener("wheel", poke, { passive: true });
+    window.addEventListener("keydown", poke);
+    return () => {
+      el.removeEventListener("pointerdown", poke);
+      el.removeEventListener("wheel", poke);
+      window.removeEventListener("keydown", poke);
+    };
+  }, [gl]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A new station, a flight or Drift: start counting again
+  useEffect(() => {
+    stopGlide();
+  }, [flyTarget, drifting, glideTo?.lat, glideTo?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Touching, dragging or scrolling mid-flight stops it right there and
   // hands the globe back to you
@@ -845,6 +975,24 @@ function CameraRig({ flyTarget, drifting }: { flyTarget: FlyTarget | null; drift
     climb: number;
     ms: number;
   } | null>(null);
+
+  /** One slow leg of the glide: turn towards the station and change height */
+  const leg = (dist: number, ms: number) => {
+    if (!glideTo) return;
+    const startDir = camera.position.clone().normalize();
+    const target = latLongToVector3(glideTo.lat, glideTo.lon, 1).normalize();
+    anim.current = {
+      start: performance.now(),
+      startDir,
+      rot: new THREE.Quaternion().setFromUnitVectors(startDir, target),
+      startDist: camera.position.length(),
+      endDist: dist,
+      climb: 0,
+      ms,
+    };
+    if (controls.current) controls.current.enabled = false;
+  };
+  const topDist = () => (window.innerWidth / window.innerHeight < 0.7 ? 10.5 : 7.4);
 
   useEffect(() => {
     if (!flyTarget) return;
@@ -876,6 +1024,33 @@ function CameraRig({ flyTarget, drifting }: { flyTarget: FlyTarget | null; drift
   }, [flyTarget, camera]);
 
   useFrame(() => {
+    const now = performance.now();
+    if (!glideTo) {
+      if (glide.current) stopGlide();
+    } else if (!glide.current) {
+      if (!anim.current && !flyTarget && !drifting && now - lastInput.current > GLIDE_IDLE_MS) {
+        glide.current = { phase: "up", until: 0 };
+        setGliding(true);
+        leg(topDist(), GLIDE_UP_MS);
+      }
+    } else if (!anim.current) {
+      // The current leg has finished: on to the next
+      const g = glide.current;
+      if (g.phase === "up") {
+        glide.current = { phase: "top", until: now + GLIDE_TOP_MS };
+        if (sweepRef) sweepRef.current = now + 1200;
+      } else if (g.phase === "top" && now > g.until) {
+        glide.current = { phase: "down", until: 0 };
+        leg(GLIDE_LOW, GLIDE_DOWN_MS);
+      } else if (g.phase === "down") {
+        glide.current = { phase: "low", until: now + GLIDE_LOW_MS };
+        if (controls.current) controls.current.enabled = true;
+      } else if (g.phase === "low" && now > g.until) {
+        glide.current = { phase: "up", until: 0 };
+        leg(topDist(), GLIDE_UP_MS);
+      }
+    }
+
     const a = anim.current;
     if (a) {
       const t = Math.min((performance.now() - a.start) / a.ms, 1);
@@ -913,7 +1088,7 @@ function CameraRig({ flyTarget, drifting }: { flyTarget: FlyTarget | null; drift
       maxDistance={11}
       enableDamping
       dampingFactor={0.08}
-      autoRotate={!drifting && !flyTarget}
+      autoRotate={!drifting && !flyTarget && !gliding}
       autoRotateSpeed={0.25}
       touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE }}
     />
@@ -986,6 +1161,8 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
     return () => window.clearTimeout(t);
   }, [current?.id, peekKey]);
   const [ok] = useState(webglOk);
+  // When the idle glide's signal sweep starts (0: not yet)
+  const sweepStart = useRef(0);
 
   if (!ok) {
     return (
@@ -1022,7 +1199,8 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
       {hover && hover.id !== current?.id && <StationLabel station={hover} />}
       {current && ((hover && hover.id === current.id) || (peek && !hover)) && <StationLabel station={current} />}
       <Picker stations={stations} matchMask={matchMask} levels={levels} onHover={setHover} onSelect={onSelect} />
-      <CameraRig flyTarget={flyTarget} drifting={drifting} />
+      <CameraRig flyTarget={flyTarget} drifting={drifting} glideTo={playing && current ? current : null} sweepRef={sweepStart} />
+      {current && playing && <SignalSweep station={current} startRef={sweepStart} />}
       {clouds && cloudDive && <CloudDive />}
       {placeNames && (
         <PlaceLabels
