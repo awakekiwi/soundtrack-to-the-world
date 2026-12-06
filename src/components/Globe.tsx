@@ -890,7 +890,7 @@ const easeInOutSine = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 // little station sending its signal out to the world), lingers, then sinks
 // back down close to it, and after a while does it again. Any touch, drag,
 // scroll or key stops it on the spot.
-const GLIDE_IDLE_MS = 45_000;
+const GLIDE_IDLE_MS = 20_000;
 const GLIDE_UP_MS = 24_000;
 const GLIDE_TOP_MS = 12_000;
 const GLIDE_DOWN_MS = 28_000;
