@@ -396,10 +396,12 @@ const dotsVertex = `
   uniform float uDim;
   uniform float uTime;
   uniform float uLevel;
+  uniform float uWave;
   varying vec3 vColor;
   varying float vAlpha;
   varying float vFav;
   varying float vSize;
+  varying float vBoost;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
@@ -416,11 +418,22 @@ const dotsVertex = `
     vFav = aFav;
     // Favourites stay bright even when filtered out, and draw bigger for their ring
     vAlpha = max(vAlpha, limb * born * aFav * 0.85);
+    // "Switching on": a wave of light running out across the dots from the
+    // middle of the view (uWave is seconds since it began; < 0 when off)
+    float boost = 0.0;
+    if (uWave >= 0.0 && uWave < 2.6) {
+      float ang = acos(clamp(dot(normalize(position), normalize(cameraPosition)), -1.0, 1.0));
+      float front = uWave * 1.15;
+      boost = exp(-pow((ang - front) / 0.16, 2.0)) * (1.0 - smoothstep(1.5, 2.5, uWave));
+    }
+    vBoost = boost;
+    // Even the dots still hidden at this zoom glint as the wave passes
+    vAlpha = max(vAlpha, limb * born * boost * 0.75);
     // Dots grow as you zoom in, but more gently than the map does, so
     // close up they stay neat points rather than blobs
     float persp = 7.0 / -mv.z;
     float grow = persp < 1.4 ? persp : 1.4 * pow(persp / 1.4, 0.75);
-    gl_PointSize = uScale * mix(0.65, 1.0, max(aMatch, aFav)) * mix(1.0, 2.1, aFav) * mix(0.4, 1.0, reveal) * grow;
+    gl_PointSize = uScale * mix(0.65, 1.0, max(aMatch, aFav)) * mix(1.0, 2.1, aFav) * max(mix(0.4, 1.0, reveal), boost) * grow * (1.0 + boost * 0.8);
     vSize = gl_PointSize;
     gl_Position = projectionMatrix * mv;
   }
@@ -431,6 +444,7 @@ const dotsFragment = `
   varying float vAlpha;
   varying float vFav;
   varying float vSize;
+  varying float vBoost;
   void main() {
     vec2 c = gl_PointCoord - 0.5;
     float r = length(c);
@@ -444,13 +458,14 @@ const dotsFragment = `
       float ring = 1.0 - smoothstep(max(0.03, px) - px, max(0.03, px) + px, abs(r - 0.36));
       vec3 gold = vec3(1.0, 0.82, 0.35);
       vec3 col = mix(vColor, gold, ring);
-      gl_FragColor = vec4(col * 1.1, vAlpha * max(core, ring * 0.95));
+      gl_FragColor = vec4(mix(col * 1.1, vec3(1.0), vBoost * 0.35), vAlpha * max(core, ring * 0.95));
       return;
     }
     // A crisp dot with a faint halo around it
     float core = 1.0 - smoothstep(0.27 - px, 0.27 + px, r);
     float glow = 1.0 - smoothstep(0.27, 0.5, r);
-    gl_FragColor = vec4(vColor * (0.8 + 0.4 * core), vAlpha * max(0.9 * core, 0.22 * glow));
+    vec3 col = mix(vColor * (0.8 + 0.4 * core) * (1.0 + vBoost * 0.6), vec3(1.0), vBoost * 0.3);
+    gl_FragColor = vec4(col, vAlpha * max(0.9 * core, mix(0.22, 0.55, vBoost) * glow));
   }
 `;
 
@@ -461,6 +476,7 @@ function StationDots({
   favIds,
   levels,
   levelsAll,
+  waveAt = 0,
 }: {
   stations: Station[];
   matchMask: Uint8Array;
@@ -468,12 +484,14 @@ function StationDots({
   favIds: Set<string>;
   levels: Float32Array;
   levelsAll: Float32Array;
+  /** performance.now() when the "switching on" wave began (0: none) */
+  waveAt?: number;
 }) {
   const geomRef = useRef<THREE.BufferGeometry>(null);
   const born = useRef(new Map<string, number>());
   const { gl, clock } = useThree();
   const uniforms = useMemo(
-    () => ({ uScale: { value: 1 }, uDim: { value: 1 }, uTime: { value: 0 }, uLevel: { value: 2 } }),
+    () => ({ uScale: { value: 1 }, uDim: { value: 1 }, uTime: { value: 0 }, uLevel: { value: 2 }, uWave: { value: -1 } }),
     []
   );
 
@@ -535,6 +553,7 @@ function StationDots({
 
   useFrame(({ clock, camera }) => {
     uniforms.uTime.value = clock.elapsedTime;
+    uniforms.uWave.value = waveAt ? (performance.now() - waveAt) / 1000 : -1;
     uniforms.uLevel.value = levelForDistance(camera.position.length());
     uniforms.uScale.value = 3.2 * gl.getPixelRatio();
     // Ease the dimming in and out rather than snapping
@@ -801,6 +820,64 @@ export interface FlyTarget {
   slow?: boolean;
 }
 
+
+
+// ---------------------------------------------------------------------------
+// Friends on the globe: a soft ring and their name where each friend is
+// listening. Tap the name to tune in with them.
+// ---------------------------------------------------------------------------
+
+export interface FriendMark {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  color: string;
+}
+
+function FriendMarker({ f, onJoin }: { f: FriendMark; onJoin?: (id: string) => void }) {
+  const ring = useRef<THREE.Mesh>(null);
+  const label = useRef<HTMLButtonElement>(null);
+  const pos = useMemo(() => latLongToVector3(f.lat, f.lon, EARTH_R * 1.004), [f.lat, f.lon]);
+  const quat = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), pos.clone().normalize()), [pos]);
+  const { camera } = useThree();
+  useFrame(({ clock }) => {
+    // A slow pulse, offset per friend so several don't beat in step
+    const t = (clock.elapsedTime * 0.6 + (f.id.charCodeAt(0) % 10) / 10) % 1;
+    if (ring.current) {
+      ring.current.scale.setScalar(0.6 + t * 1.6);
+      (ring.current.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - t);
+    }
+    // Hide the name when they're round the back of the planet
+    if (label.current) {
+      const facing = pos.clone().normalize().dot(camera.position.clone().normalize());
+      label.current.style.opacity = String(Math.max(0, Math.min(1, (facing - 0.12) * 5)));
+      label.current.style.pointerEvents = facing > 0.2 ? "auto" : "none";
+    }
+  });
+  return (
+    <group position={pos}>
+      <mesh ref={ring} quaternion={quat}>
+        <ringGeometry args={[0.022, 0.03, 40]} />
+        <meshBasicMaterial color={f.color} transparent depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <Html zIndexRange={[19, 0]}>
+        <button
+          ref={label}
+          onClick={() => onJoin?.(f.id)}
+          className="-translate-x-1/2 translate-y-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-popover/80 backdrop-blur-sm ring-1 text-[11px] whitespace-nowrap shadow-lg transition-opacity"
+          style={{ ["--tw-ring-color" as string]: `${f.color}88` }}
+          title={`Tune in with ${f.name}`}
+        >
+          <span className="w-4 h-4 -ml-1 rounded-full grid place-items-center text-[9px] font-semibold text-black" style={{ background: f.color }}>
+            {f.name.slice(0, 1).toUpperCase()}
+          </span>
+          {f.name}
+        </button>
+      </Html>
+    </group>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // The signal sweep: when the idle glide reaches the top and the whole planet
@@ -1109,6 +1186,11 @@ function webglOk() {
 }
 
 export interface GlobeProps {
+  /** Friends listening right now, shown as rings with their names */
+  friends?: FriendMark[];
+  onJoinFriend?: (id: string) => void;
+  /** performance.now() when the "switching on" wave over the dots began */
+  waveAt?: number;
   stations: Station[];
   matchMask: Uint8Array;
   filtering: boolean;
@@ -1142,7 +1224,7 @@ export interface GlobeProps {
   visualiser?: boolean;
 }
 
-function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle, visualiser = false }: GlobeProps) {
+function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle, visualiser = false, waveAt = 0, friends = [], onJoinFriend }: GlobeProps) {
   // Even-density thinning: once for everyone, and again among the matches
   // when a search or filter is on
   const rank = preferQuiet ? rankQuiet : rankPopular;
@@ -1196,13 +1278,16 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
           <Clouds live={liveClouds} />
         </Suspense>
       )}
-      <StationDots stations={stations} matchMask={matchMask} filtering={filtering} favIds={favIds} levels={levels} levelsAll={levelsAll} />
+      <StationDots stations={stations} matchMask={matchMask} filtering={filtering} favIds={favIds} levels={levels} levelsAll={levelsAll} waveAt={waveAt} />
       {current && <NowPlayingMarker station={current} playing={playing} getLevel={getLevel} />}
       {hover && hover.id !== current?.id && <StationLabel station={hover} />}
       {current && ((hover && hover.id === current.id) || (peek && !hover)) && <StationLabel station={current} />}
       <Picker stations={stations} matchMask={matchMask} levels={levels} onHover={setHover} onSelect={onSelect} />
       <CameraRig flyTarget={flyTarget} drifting={drifting} glideTo={playing && current ? current : null} sweepRef={sweepStart} />
       {current && playing && <SignalSweep station={current} startRef={sweepStart} />}
+      {friends.map((f) => (
+        <FriendMarker key={f.id} f={f} onJoin={onJoinFriend} />
+      ))}
       {clouds && cloudDive && <CloudDive />}
       {placeNames && (
         <PlaceLabels

@@ -8,6 +8,7 @@ import {
   haversineKm,
   loadStations,
   stationDetails,
+  FAMILY_BY_ID,
   matches,
   searchDirectory,
   topLanguages,
@@ -35,8 +36,12 @@ import { MediaSession } from "@capgo/capacitor-media-session";
 import TimersPanel from "@/components/TimersPanel";
 import { CastButton, CastPill } from "@/components/CastButton";
 import { useCast } from "@/lib/useCast";
+import { hasPendingInvite, useFriends, type Friend } from "@/lib/useFriends";
+import FriendsPanel from "@/components/FriendsPanel";
+import { FriendsButton } from "@/components/CastButton";
 import { usePro } from "@/lib/pro";
 import ProPanel, { SmallPrint } from "@/components/ProPanel";
+import CountIntro, { OnAirLamp, introDone } from "@/components/CountIntro";
 import { mergedInto } from "@/lib/dedupe";
 import { clearSharedParam, sharedStationId } from "@/lib/share";
 import { Notice, RecordingConsent, RecordingPill, REC_OK_KEY } from "@/components/RecordingPill";
@@ -390,6 +395,7 @@ export default function App() {
   const recorder = useRecorder();
   const [tracksOpen, setTracksOpen] = useState(false);
   const [timersOpen, setTimersOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const sleep = useSleep({ status: radio.status, volume: radio.volume, setVolume: radio.setVolume, pause: radio.pause });
   // While casting, the speaker plays and the phone/computer stays quiet:
   // whatever you tune to goes to the speaker instead
@@ -632,7 +638,7 @@ export default function App() {
   // Android back button: close an open panel, otherwise step out to the
   // home screen with the radio still playing (rather than quitting)
   const panelsOpen = useRef(false);
-  panelsOpen.current = tracksOpen || timersOpen;
+  panelsOpen.current = tracksOpen || timersOpen || friendsOpen;
   useEffect(() => {
     if (!IS_NATIVE) return;
     let sub: { remove: () => void } | undefined;
@@ -642,6 +648,7 @@ export default function App() {
         if (panelsOpen.current) {
           setTracksOpen(false);
           setTimersOpen(false);
+          setFriendsOpen(false);
         } else CapApp.minimizeApp();
       }).then((h) => {
         if (live) sub = h;
@@ -654,13 +661,55 @@ export default function App() {
     };
   }, []);
 
+  // Friends: what they're listening to, and tuning in with them
+  const friends = useFriends({
+    client: account.client,
+    user: account.user,
+    playing: radio.status === "playing" || radio.status === "tuning" ? radio.station : null,
+  });
+  const joinFriend = (f: Friend) => {
+    const known = stations.find((s) => s.id === f.station.id);
+    const st: Station =
+      known ??
+      ({
+        tags: [],
+        languages: [],
+        clicks: 0,
+        votes: 0,
+        family: "eclectic",
+        url: "",
+        ...f.station,
+      } as Station);
+    if (!st.url) return;
+    playRef.current(st, { user: true });
+    setFriendsOpen(false);
+  };
+  // Opened a friend's invite link without being signed in: sign in first
+  const inviteAsked = useRef(false);
+  useEffect(() => {
+    if (inviteAsked.current || !account.enabled || account.user || !hasPendingInvite()) return;
+    inviteAsked.current = true;
+    const t = window.setTimeout(() => setSignInSignal((n) => n + 1), 1500);
+    return () => window.clearTimeout(t);
+  }, [account.enabled, account.user]);
+
+  // The "we're live" moment: once per visit, the station count rises big in
+  // the middle, then glides into place as a wave of light runs over the dots
+  const countRef = useRef<HTMLSpanElement>(null);
+  const [intro, setIntro] = useState<"pending" | "go" | "done">(() => (introDone() || reduceMotion ? "done" : "pending"));
+  const [waveAt, setWaveAt] = useState(0);
+  const [quoteGone, setQuoteGone] = useState(false);
+  useEffect(() => {
+    if (intro === "pending" && quoteGone && globeReady && loadState === "ready" && stations.length > 0) setIntro("go");
+  }, [intro, quoteGone, globeReady, loadState, stations.length]);
+
   // ---- render ------------------------------------------------------------
   const subtitle =
     loadState === "error"
       ? null
       : loadState === "loading"
         ? `Gathering stations…${progress > 0.01 ? ` ${Math.round(progress * 100)}%` : ""}`
-        : `${stations.length.toLocaleString()} stations on air`;
+        : null;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-background">
@@ -685,12 +734,33 @@ export default function App() {
             onStruggle={quality < 4 ? () => setQuality((q) => Math.min(4, q + 1)) : undefined}
             liveClouds={liveClouds}
             onReady={() => setGlobeReady(true)}
+            waveAt={waveAt}
+            friends={friends.listening.map((f) => ({
+              id: f.id,
+              name: f.name,
+              lat: f.station.lat,
+              lon: f.station.lon,
+              color: FAMILY_BY_ID[(f.station.family ?? "eclectic") as FamilyId]?.color ?? "#ffb347",
+            }))}
+            onJoinFriend={(id) => {
+              const f = friends.listening.find((x) => x.id === id);
+              if (f) joinFriend(f);
+            }}
             getLevel={radio.level}
             preferQuiet={f.gemsOnly}
           />
         </Suspense>
       </div>
-      <LoadingQuote loading={!globeReady || loadState === "loading"} />
+      <LoadingQuote loading={!globeReady || loadState === "loading"} onGone={() => setQuoteGone(true)} />
+      {intro === "go" && (
+        <CountIntro
+          count={stations.length}
+          start
+          target={countRef}
+          onLand={() => setWaveAt(performance.now())}
+          onDone={() => setIntro("done")}
+        />
+      )}
 
       {/* Top: title + tune panel (pointer-events only on the panels, so the
           globe underneath still drags) */}
@@ -705,6 +775,16 @@ export default function App() {
           <div className="mt-1 text-[12px] text-muted-foreground flex items-center gap-2 pointer-events-auto">
             {loadState === "loading" && <Loader2 className="w-3 h-3 animate-spin" />}
             {subtitle}
+            {loadState === "ready" && (
+              <span
+                ref={countRef}
+                className={`flex items-center gap-1.5 transition-opacity duration-300 ${intro === "done" ? "opacity-100" : "opacity-0"}`}
+                title="Stations with a working stream right now"
+              >
+                <OnAirLamp />
+                {stations.length.toLocaleString()} stations on air
+              </span>
+            )}
             {/* Phones: the map credit lives here instead of the top corner */}
             <a
               href="https://www.solarsystemscope.com/textures/"
@@ -755,6 +835,28 @@ export default function App() {
         style={{ paddingBottom: "var(--sab)" }}
       >
         <div className="w-full max-w-3xl mx-auto flex flex-col items-end gap-2">
+          {friends.notice && <Notice text={friends.notice} onClose={friends.clearNotice} />}
+          {friendsOpen && (
+            <FriendsPanel
+              onClose={() => setFriendsOpen(false)}
+              signedIn={friends.signedIn}
+              ready={friends.ready}
+              onSignIn={() => {
+                setFriendsOpen(false);
+                setSignInSignal((n) => n + 1);
+              }}
+              name={friends.profile?.name}
+              share={!!friends.profile?.share}
+              friends={friends.friends}
+              playingId={radio.station?.id}
+              onShare={friends.setShare}
+              onName={friends.setName}
+              onInvite={friends.invite}
+              onNewLink={friends.newLink}
+              onJoin={joinFriend}
+              onRemove={friends.removeFriend}
+            />
+          )}
           {timersOpen && (
             <TimersPanel
               onClose={() => setTimersOpen(false)}
@@ -837,11 +939,13 @@ export default function App() {
           onToggleTracks={() => {
             setTracksOpen((o) => !o);
             setTimersOpen(false);
+            setFriendsOpen(false);
           }}
           timersOpen={timersOpen}
           onToggleTimers={() => {
             setTimersOpen((o) => !o);
             setTracksOpen(false);
+            setFriendsOpen(false);
           }}
           sleepMinutes={sleep.active ? sleep.minutesLeft : 0}
           alarmOn={alarm.alarm.on}
@@ -872,7 +976,21 @@ export default function App() {
       </div>
       {/* Account (top right) */}
       <div className={`absolute z-40 top-3 ${account.enabled ? "right-[3.75rem]" : "right-3"}`} style={{ marginTop: "var(--sat)" }}>
-        <CastButton state={cast.state} device={cast.device} onStart={cast.start} onStop={cast.stop} />
+        <div className="flex items-center gap-2">
+          <CastButton state={cast.state} device={cast.device} onStart={cast.start} onStop={cast.stop} />
+          {account.enabled && (
+            <FriendsButton
+              open={friendsOpen}
+              listening={friends.listening.length}
+              onClick={() => {
+                setFriendsOpen((o) => !o);
+                setTracksOpen(false);
+                setTimersOpen(false);
+                if (!friendsOpen) friends.refresh();
+              }}
+            />
+          )}
+        </div>
       </div>
       {account.enabled && (
         <div className="absolute z-40 top-3 right-3" style={{ marginTop: "var(--sat)" }}>

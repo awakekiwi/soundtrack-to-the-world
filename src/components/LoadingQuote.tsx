@@ -30,7 +30,7 @@ const SHOW_AFTER_MS = 400;
 const MIN_SHOWN_MS = 2800;
 const NEXT_MS = 5500;
 
-export default function LoadingQuote({ loading }: { loading: boolean }) {
+export default function LoadingQuote({ loading, onGone }: { loading: boolean; /** The line has faded (or was never needed) */ onGone?: () => void }) {
   const [shown, setShown] = useState(false);
   const [visible, setVisible] = useState(false);
   const [i, setI] = useState(() => Math.floor(Math.random() * LINES.length));
@@ -46,6 +46,13 @@ export default function LoadingQuote({ loading }: { loading: boolean }) {
     }, SHOW_AFTER_MS);
     return () => window.clearTimeout(t);
   }, [loading]);
+
+  // Tell the page when the middle of the screen is free again
+  const goneRef = useRef(onGone);
+  goneRef.current = onGone;
+  useEffect(() => {
+    if (!loading && !shown) goneRef.current?.();
+  }, [loading, shown]);
 
   // Once loaded, leave it up long enough to finish reading, then fade
   useEffect(() => {

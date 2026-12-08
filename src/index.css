@@ -48,3 +48,11 @@
 
 /* Thin, quiet scrollbars for the panels */
 .scroll-thin { scrollbar-width: thin; scrollbar-color: hsl(var(--muted)) transparent; }
+
+/* The little "on air" light by the station count: a slow, warm breath */
+@keyframes onair-breathe {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px 1px rgba(255, 77, 77, 0.75); }
+  50% { opacity: 0.55; box-shadow: 0 0 2px 0 rgba(255, 77, 77, 0.35); }
+}
+.onair-breathe { animation: onair-breathe 4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .onair-breathe { animation: none; } }

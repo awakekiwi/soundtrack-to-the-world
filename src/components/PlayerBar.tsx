@@ -1,3 +1,4 @@
+import Marquee from "./Marquee";
 import { AlarmClock, AudioWaveform, Check, Circle, ExternalLink, Heart, Share2, ListMusic, Loader2, Moon, Music2, Square, Pause, Play, Shuffle, SkipBack, Star, SkipForward, Sun, Volume2, VolumeX, Waves, Radio } from "lucide-react";
 import { FAMILY_BY_ID, placeLine, type Station } from "@/lib/stations";
 import type { RadioStatus } from "@/lib/useRadio";
@@ -105,8 +106,45 @@ export default function PlayerBar(p: Props) {
   const iconBtn =
     "p-2.5 rounded-full text-foreground/85 hover:text-foreground hover:bg-white/10 active:scale-95 active:bg-white/15 transition disabled:opacity-35 disabled:pointer-events-none";
 
+  // Station name with its star, share and website buttons, on a line of its
+  // own across the top of the player so there's room to read it
+  const nameRow = (
+    <div className="flex items-center gap-2 sm:gap-1.5">
+              {s && (
+                <span className="shrink-0">
+                  <Equalizer active={playing} color={color} />
+                </span>
+              )}
+              <Marquee className="font-display text-[17px] sm:text-lg leading-snug text-foreground" title={s?.name}>
+                {s?.name ?? "Soundtrack to the World"}
+              </Marquee>
+              {s && (
+                <button
+                  onClick={p.onToggleFav}
+                  className={`tap shrink-0 transition active:scale-90 ${p.isFav ? "text-amber-300" : "text-muted-foreground hover:text-amber-200"}`}
+                  title={p.isFav ? "Remove from favourites (F)" : "Add to favourites (F)"}
+                  aria-label={p.isFav ? "Remove from favourites" : "Add to favourites"}
+                >
+                  <Star className={`w-[18px] h-[18px] sm:w-4 sm:h-4 ${p.isFav ? "fill-current" : ""}`} />
+                </button>
+              )}
+              {s && <ShareButton station={s} />}
+              {s?.homepage && (
+                <a
+                  href={s.homepage}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="tap text-muted-foreground hover:text-foreground shrink-0"
+                  title="Station website"
+                >
+                  <ExternalLink className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                </a>
+              )}
+            </div>
+  );
+
   return (
-    <div className="pointer-events-auto w-full max-w-4xl mx-auto rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden">
+    <div className="pointer-events-auto w-full max-w-5xl mx-auto rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden">
       {/* Drift countdown: a hairline that fills until the next hop */}
       <div className="h-[2px] bg-white/5">
         {p.drift && (
@@ -114,9 +152,10 @@ export default function PlayerBar(p: Props) {
         )}
       </div>
 
+      <div className="px-3.5 sm:px-4 pt-2.5 -mb-1">{nameRow}</div>
       <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
         {/* Station */}
-        <div className="flex items-center gap-3 min-w-[150px] flex-1">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <div
             className="w-11 h-11 shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-white/5 ring-1"
             style={{ boxShadow: playing ? `0 0 18px -4px ${color}` : undefined, borderColor: color, ["--tw-ring-color" as string]: `${color}55` }}
@@ -133,57 +172,30 @@ export default function PlayerBar(p: Props) {
               <Radio className="w-5 h-5" style={{ color }} />
             )}
           </div>
-          <div className="min-w-0">
-            {/* Names and titles wrap onto a second line rather than getting cut off */}
-            <div className="flex items-start gap-2.5 sm:gap-1.5">
-              {s && (
-                <span className="shrink-0 mt-1">
-                  <Equalizer active={playing} color={color} />
-                </span>
-              )}
-              <span className="font-display text-[15px] sm:text-base leading-tight line-clamp-2 break-words min-w-0">{s?.name ?? "Soundtrack to the World"}</span>
-              {s && (
-                <button
-                  onClick={p.onToggleFav}
-                  className={`tap shrink-0 mt-0.5 transition active:scale-90 ${p.isFav ? "text-amber-300" : "text-muted-foreground hover:text-amber-200"}`}
-                  title={p.isFav ? "Remove from favourites (F)" : "Add to favourites (F)"}
-                  aria-label={p.isFav ? "Remove from favourites" : "Add to favourites"}
-                >
-                  <Star className={`w-[18px] h-[18px] sm:w-4 sm:h-4 ${p.isFav ? "fill-current" : ""}`} />
-                </button>
-              )}
-              {s && <ShareButton station={s} />}
-              {s?.homepage && (
-                <a
-                  href={s.homepage}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="tap text-muted-foreground hover:text-foreground shrink-0 mt-0.5"
-                  title="Station website"
-                >
-                  <ExternalLink className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                </a>
-              )}
-            </div>
-            <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground flex items-start gap-1.5">
+          <div className="min-w-0 flex-1">
+            {/* Long names and titles glide across, car-radio style, rather
+                than shrinking or getting cut off */}
+            <div className="text-[14px] sm:text-[15px] leading-snug text-foreground/75 flex items-center gap-1.5">
               {line ??
                 (p.track ? (
                   <>
-                    <Music2 className="w-3 h-3 shrink-0 mt-0.5" style={{ color }} />
+                    <Music2 className="w-3.5 h-3.5 shrink-0" style={{ color }} />
                     <a
                       href={searchLinks(p.track).youtube}
                       target="_blank"
                       rel="noreferrer"
-                      className="line-clamp-2 break-words min-w-0 text-foreground/90 hover:underline underline-offset-2"
+                      className="min-w-0 flex-1 text-foreground hover:underline underline-offset-2"
                       title={`${p.track.title}: look it up`}
                     >
-                      {p.track.artist ? (
-                        <>
-                          {p.track.song} <span className="text-muted-foreground">· {p.track.artist}</span>
-                        </>
-                      ) : (
-                        p.track.title
-                      )}
+                      <Marquee>
+                        {p.track.artist ? (
+                          <>
+                            {p.track.song} <span className="text-foreground/60">· {p.track.artist}</span>
+                          </>
+                        ) : (
+                          p.track.title
+                        )}
+                      </Marquee>
                     </a>
                     {!isShow(p.track) && <button
                       onClick={p.onLoveTrack}
@@ -196,11 +208,11 @@ export default function PlayerBar(p: Props) {
                   </>
                 ) : (
                 <>
-                  {night ? <Moon className="w-3 h-3 shrink-0 mt-0.5" /> : <Sun className="w-3 h-3 shrink-0 mt-0.5" />}
-                  <span className="line-clamp-2 break-words min-w-0">
+                  {night ? <Moon className="w-3.5 h-3.5 shrink-0" /> : <Sun className="w-3.5 h-3.5 shrink-0" />}
+                  <Marquee className="flex-1">
                     {placeLine(s!)} · {localTime(s!.lat, s!.lon)}
                     {s!.tags.length > 0 && <span className="italic opacity-80"> · {s!.tags.slice(0, 3).join(", ")}</span>}
-                  </span>
+                  </Marquee>
                 </>
                 ))}
             </div>
