@@ -1,4 +1,7 @@
-import { AlarmClock, BellRing, Moon, X } from "lucide-react";
+import { useRef } from "react";
+import { AlarmClock, BellRing, Moon } from "lucide-react";
+import { useAutoHide } from "@/lib/useAutoHide";
+import HideButton from "./HideButton";
 import type { Station } from "@/lib/stations";
 import { DAY_LETTERS, untilText, type Alarm } from "@/lib/useAlarm";
 import { SLEEP_CHOICES } from "@/lib/useSleep";
@@ -30,15 +33,15 @@ export default function TimersPanel(p: Props) {
   for (const s of [a.station, p.current, ...p.favs]) if (s && !seen.has(s.id) && seen.add(s.id)) choices.push(s);
   const wakeTo = a.station ?? p.current ?? p.favs[0];
   const set = (patch: Partial<Alarm>) => p.setAlarm({ ...a, station: wakeTo, ...patch });
+  const root = useRef<HTMLDivElement>(null);
+  useAutoHide(root, true, p.onClose);
   const toggleDay = (d: number) => set({ days: a.days.includes(d) ? a.days.filter((x) => x !== d) : [...a.days, d].sort() });
 
   return (
-    <div className="pointer-events-auto w-full sm:w-[360px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+    <div ref={root} className="pointer-events-auto w-full sm:w-[360px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="text-sm font-display">Sleep &amp; wake</span>
-        <button onClick={p.onClose} className="tap p-1.5 -mr-1.5 rounded-full text-muted-foreground hover:text-foreground" aria-label="Close">
-          <X className="w-4 h-4" />
-        </button>
+        <HideButton onClick={p.onClose} />
       </div>
 
       {/* Sleep timer */}

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useAutoHide } from "@/lib/useAutoHide";
+import HideButton from "./HideButton";
 import { Check, Pencil, Radio, RefreshCw, UserPlus, Users, X } from "lucide-react";
 import type { Friend } from "@/lib/useFriends";
 import { FAMILY_BY_ID } from "@/lib/stations";
@@ -33,16 +35,16 @@ export default function FriendsPanel(p: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(p.name ?? "");
   const [confirm, setConfirm] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useAutoHide(root, true, p.onClose);
 
   const shell = (body: React.ReactNode) => (
-    <div className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+    <div ref={root} className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="flex items-center gap-2 text-sm font-display">
           <Users className="w-4 h-4 text-primary" /> Friends
         </span>
-        <button onClick={p.onClose} className="tap p-1.5 -mr-1.5 rounded-full text-muted-foreground hover:text-foreground" aria-label="Close">
-          <X className="w-4 h-4" />
-        </button>
+        <HideButton onClick={p.onClose} />
       </div>
       {body}
     </div>

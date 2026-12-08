@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAutoHide } from "@/lib/useAutoHide";
 import { ChevronUp, Gem, Globe2, Loader2, Plus, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import {
   EMPTY_FILTERS,
@@ -40,6 +41,9 @@ const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 export default function TunePanel(p: Props) {
   // Folded on phones so the globe gets the screen; open on bigger screens
   const [open, setOpen] = useState(() => typeof window === "undefined" || window.innerWidth >= 640);
+  // The filters tuck away after a few quiet seconds, like the other panels
+  const root = useRef<HTMLDivElement>(null);
+  useAutoHide(root, open, () => setOpen(false));
   const f = p.filters;
   const active = filtersActive(f);
   const set = (patch: Partial<Filters>) => p.setFilters({ ...f, ...patch });
@@ -83,7 +87,7 @@ export default function TunePanel(p: Props) {
   }, [p.matched, f.gemsOnly]);
 
   return (
-    <div className="pointer-events-auto w-full sm:w-[340px] rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] flex flex-col max-h-full min-h-0 overflow-hidden">
+    <div ref={root} className="pointer-events-auto w-full sm:w-[340px] rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] flex flex-col max-h-full min-h-0 overflow-hidden">
       {/* Search row (always visible) */}
       <div className="flex items-center gap-2 px-3 py-2.5 shrink-0">
         <Search className="w-4 h-4 text-muted-foreground shrink-0" />

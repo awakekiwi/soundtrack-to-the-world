@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAutoHide } from "@/lib/useAutoHide";
+import HideButton from "./HideButton";
 import { ChevronDown, ChevronUp, Copy, Download, Heart, Mic, Trash2, X } from "lucide-react";
 import { isShow, type HeardTrack, type Track } from "@/lib/useNowPlaying";
 import { asCsv, asText, download, musicLinks, type LovedTrack } from "@/lib/useLoved";
@@ -95,11 +97,14 @@ export default function TracksPanel({
     }
   };
 
+  const root = useRef<HTMLDivElement>(null);
+  useAutoHide(root, true, onClose);
+
   const tabCls = (on: boolean) =>
     `px-2.5 py-1 rounded-full text-[13px] transition ${on ? "bg-white/15 text-foreground" : "text-muted-foreground hover:text-foreground"}`;
 
   return (
-    <div className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/80 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+    <div ref={root} className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/80 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
       <div className="flex items-center justify-between px-2.5 py-2 border-b border-white/10">
         <div className="flex items-center gap-1">
           <button className={tabCls(tab === "heard")} onClick={() => setTab("heard")}>
@@ -141,9 +146,7 @@ export default function TracksPanel({
               Export
             </button>
           )}
-          <button onClick={onClose} className="tap p-1.5 rounded-full hover:bg-white/10 text-muted-foreground" aria-label="Close">
-            <X className="w-4 h-4" />
-          </button>
+          <HideButton onClick={onClose} />
         </div>
       </div>
 

@@ -66,7 +66,7 @@ interface Props {
   alarmOn: boolean;
 }
 
-function ShareButton({ station }: { station: Station }) {
+function ShareButton({ station, round }: { station: Station; round?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -77,11 +77,13 @@ function ShareButton({ station }: { station: Station }) {
           setTimeout(() => setCopied(false), 1800);
         }
       }}
-      className={`tap shrink-0 mt-0.5 transition active:scale-90 ${copied ? "text-emerald-300" : "text-muted-foreground hover:text-foreground"}`}
+      className={`tap shrink-0 transition active:scale-90 ${round ? "p-2 rounded-full ring-1 ring-white/10" : ""} ${
+        copied ? "text-emerald-300" : round ? "text-foreground/80" : "text-muted-foreground hover:text-foreground"
+      }`}
       title={copied ? "Link copied" : "Share this station"}
       aria-label="Share this station"
     >
-      {copied ? <Check className="w-[18px] h-[18px] sm:w-4 sm:h-4" /> : <Share2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
+      {copied ? <Check className={round ? "w-4 h-4" : "w-3.5 h-3.5"} /> : <Share2 className={round ? "w-4 h-4" : "w-3.5 h-3.5"} />}
     </button>
   );
 }
@@ -106,30 +108,31 @@ export default function PlayerBar(p: Props) {
   const iconBtn =
     "p-2.5 rounded-full text-foreground/85 hover:text-foreground hover:bg-white/10 active:scale-95 active:bg-white/15 transition disabled:opacity-35 disabled:pointer-events-none";
 
-  // Station name with its star, share and website buttons, on a line of its
-  // own across the top of the player so there's room to read it
+  // Station name, above the song. On bigger screens its star, share and
+  // website buttons sit beside it; on phones they move (star onto the logo,
+  // share to the bottom row) so the name has the room
   const nameRow = (
-    <div className="flex items-center gap-2 sm:gap-1.5">
+    <div className="flex items-center gap-2 md:gap-1.5">
               {s && (
                 <span className="shrink-0">
                   <Equalizer active={playing} color={color} />
                 </span>
               )}
-              <Marquee className="font-display text-[17px] sm:text-lg leading-snug text-foreground" title={s?.name}>
+              <Marquee className="font-display text-[16px] sm:text-[17px] leading-snug text-foreground" title={s?.name}>
                 {s?.name ?? "Soundtrack to the World"}
               </Marquee>
               {s && (
+                <span className="hidden md:flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={p.onToggleFav}
                   className={`tap shrink-0 transition active:scale-90 ${p.isFav ? "text-amber-300" : "text-muted-foreground hover:text-amber-200"}`}
                   title={p.isFav ? "Remove from favourites (F)" : "Add to favourites (F)"}
                   aria-label={p.isFav ? "Remove from favourites" : "Add to favourites"}
                 >
-                  <Star className={`w-[18px] h-[18px] sm:w-4 sm:h-4 ${p.isFav ? "fill-current" : ""}`} />
+                  <Star className={`w-4 h-4 ${p.isFav ? "fill-current" : ""}`} />
                 </button>
-              )}
-              {s && <ShareButton station={s} />}
-              {s?.homepage && (
+              <ShareButton station={s} />
+              {s.homepage && (
                 <a
                   href={s.homepage}
                   target="_blank"
@@ -137,8 +140,10 @@ export default function PlayerBar(p: Props) {
                   className="tap text-muted-foreground hover:text-foreground shrink-0"
                   title="Station website"
                 >
-                  <ExternalLink className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </a>
+              )}
+                </span>
               )}
             </div>
   );
@@ -152,10 +157,10 @@ export default function PlayerBar(p: Props) {
         )}
       </div>
 
-      <div className="px-3.5 sm:px-4 pt-2.5 -mb-1">{nameRow}</div>
       <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
         {/* Station */}
         <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="relative shrink-0">
           <div
             className="w-11 h-11 shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-white/5 ring-1"
             style={{ boxShadow: playing ? `0 0 18px -4px ${color}` : undefined, borderColor: color, ["--tw-ring-color" as string]: `${color}55` }}
@@ -172,10 +177,24 @@ export default function PlayerBar(p: Props) {
               <Radio className="w-5 h-5" style={{ color }} />
             )}
           </div>
+          {/* Phones: the favourite star sits on the logo's corner */}
+          {s && (
+            <button
+              onClick={p.onToggleFav}
+              className={`tap md:hidden absolute -top-1.5 -right-1.5 w-[22px] h-[22px] grid place-items-center rounded-full bg-popover ring-1 ring-white/15 shadow transition active:scale-90 ${
+                p.isFav ? "text-amber-300" : "text-muted-foreground"
+              }`}
+              aria-label={p.isFav ? "Remove from favourites" : "Add to favourites"}
+            >
+              <Star className={`w-3 h-3 ${p.isFav ? "fill-current" : ""}`} />
+            </button>
+          )}
+          </div>
           <div className="min-w-0 flex-1">
+            {nameRow}
             {/* Long names and titles glide across, car-radio style, rather
                 than shrinking or getting cut off */}
-            <div className="text-[14px] sm:text-[15px] leading-snug text-foreground/75 flex items-center gap-1.5">
+            <div className="mt-0.5 text-[13px] sm:text-[13.5px] leading-snug text-foreground/75 flex items-center gap-1.5">
               {line ??
                 (p.track ? (
                   <>
@@ -318,6 +337,7 @@ export default function PlayerBar(p: Props) {
           </button>
         )}
         <div className="flex items-center gap-1 ml-auto">
+          {s && <ShareButton station={s} round />}
           <VisualiserButton {...p} compact />
           <TimersButton {...p} />
           <RecordButton {...p} compact />
