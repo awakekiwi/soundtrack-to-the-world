@@ -38,15 +38,16 @@ export default function Marquee({ children, className = "", title }: { children:
   useEffect(() => {
     const i = inner.current;
     if (!i || over < 4 || reduceMotion) return;
-    const travel = (over / SPEED) * 1000;
+    const dist = over + 18; // past the fade, so the last letters are clear
+    const travel = (dist / SPEED) * 1000;
     const total = PAUSE_MS * 2 + travel * 2;
     const at = (ms: number) => ms / total;
     const anim = i.animate(
       [
         { transform: "translateX(0)", offset: 0 },
         { transform: "translateX(0)", offset: at(PAUSE_MS), easing: "ease-in-out" },
-        { transform: `translateX(${-over}px)`, offset: at(PAUSE_MS + travel) },
-        { transform: `translateX(${-over}px)`, offset: at(PAUSE_MS * 2 + travel), easing: "ease-in-out" },
+        { transform: `translateX(${-dist}px)`, offset: at(PAUSE_MS + travel) },
+        { transform: `translateX(${-dist}px)`, offset: at(PAUSE_MS * 2 + travel), easing: "ease-in-out" },
         { transform: "translateX(0)", offset: 1 },
       ],
       { duration: total, iterations: Infinity }
@@ -63,14 +64,17 @@ export default function Marquee({ children, className = "", title }: { children:
       style={
         moving
           ? {
-              // Soft edges so words fade in and out rather than being chopped
-              maskImage: "linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%)",
-              WebkitMaskImage: "linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%)",
+              // A soft fade on the right edge, so the cut-off reads as "more
+              // to come" rather than a word chopped in half
+              maskImage: "linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%)",
+              WebkitMaskImage: "linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%)",
             }
           : undefined
       }
     >
-      <span ref={inner} className={`inline-block ${moving ? "pl-[10px] pr-[14px] -ml-[10px]" : ""} ${reduceMotion ? "line-clamp-2" : ""}`}>
+      {/* No padding here: the measured width must be the text alone, or it
+          can mistake its own padding for "doesn't fit" and never stop */}
+      <span ref={inner} className={`inline-block ${reduceMotion ? "line-clamp-2" : ""}`}>
         {children}
       </span>
     </span>

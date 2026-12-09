@@ -92,7 +92,9 @@ export type FamilyId =
   | "hiphop"
   | "classical"
   | "world"
+  | "country"
   | "pop"
+  | "faith"
   | "talk"
   | "eclectic";
 
@@ -107,19 +109,48 @@ export const FAMILIES: Family[] = [
   { id: "electronic", label: "Electronic", color: "#39e6ff", words: ["electronic", "techno", "house", "trance", "edm", "dance", "dubstep", "drum and bass", "dnb", "drum'n'bass", "electro", "breakbeat", "psytrance", "goa", "synthwave", "idm", "minimal", "club"] },
   { id: "chill", label: "Chill & ambient", color: "#7aa8ff", words: ["ambient", "chill", "chillout", "lounge", "downtempo", "lofi", "lo-fi", "new age", "meditation", "relax", "relaxation", "easy listening", "space", "drone", "sleep"] },
   { id: "rock", label: "Rock & alt", color: "#ff5d4f", words: ["rock", "metal", "punk", "alternative", "indie", "grunge", "hard rock", "classic rock", "psychedelic", "progressive", "shoegaze", "post-rock", "garage"] },
-  { id: "jazz", label: "Jazz, blues & soul", color: "#ffb547", words: ["jazz", "blues", "soul", "funk", "rnb", "r&b", "motown", "swing", "bebop", "smooth jazz", "gospel", "disco"] },
+  { id: "jazz", label: "Jazz, blues & soul", color: "#ffb547", words: ["jazz", "blues", "soul", "funk", "rnb", "r&b", "motown", "swing", "bebop", "smooth jazz", "disco"] },
   { id: "hiphop", label: "Hip hop & reggae", color: "#c6f53e", words: ["hip hop", "hiphop", "hip-hop", "rap", "reggae", "dancehall", "dub", "ska", "trap", "grime", "afrobeat", "afrobeats"] },
   { id: "classical", label: "Classical", color: "#b9a1ff", words: ["classical", "opera", "baroque", "orchestra", "symphony", "chamber", "piano", "early music", "choral", "contemporary classical"] },
-  { id: "world", label: "World & folk", color: "#4fdc84", words: ["folk", "world", "world music", "latin", "salsa", "cumbia", "african", "celtic", "traditional", "bossa nova", "samba", "flamenco", "country", "bluegrass", "tango", "bachata", "reggaeton", "mpb", "bollywood", "arabic", "balkan", "andean", "maori", "pacific", "polynesian", "kpop", "j-pop", "city pop", "enka"] },
+  { id: "world", label: "World & folk", color: "#4fdc84", words: ["folk", "world", "world music", "latin", "salsa", "cumbia", "african", "celtic", "traditional", "bossa nova", "samba", "flamenco", "tango", "bachata", "reggaeton", "mpb", "bollywood", "arabic", "balkan", "andean", "maori", "pacific", "polynesian", "kpop", "j-pop", "city pop", "enka"] },
+  { id: "country", label: "Country", color: "#d4915c", words: ["country", "country music", "americana", "bluegrass", "country & western", "honky tonk", "outlaw country", "classic country", "new country", "alt-country", "red dirt", "texas country", "country rock"] },
   { id: "pop", label: "Pop & hits", color: "#ff70b8", words: ["pop", "top 40", "hits", "oldies", "80s", "90s", "70s", "60s", "00s", "charts", "adult contemporary", "variety hits", "top40", "classic hits"] },
+  { id: "faith", label: "Faith & spiritual", color: "#8fe3d3", words: ["christian", "religious", "religion", "gospel", "worship", "praise", "catholic", "catolica", "católica", "evangelical", "evangelica", "evangélica", "church", "bible", "biblical", "christian music", "christian contemporary", "ccm", "southern gospel", "quran", "koran", "islamic", "islam", "muslim", "sunnah", "hindu", "bhajan", "devotional", "kirtan", "buddhist", "sermon", "preaching", "adventist", "baptist", "pentecostal", "orthodox", "jewish", "torah"] },
   { id: "talk", label: "Talk & community", color: "#f3ead8", words: ["news", "talk", "information", "community", "college", "university", "student", "public radio", "culture", "spoken", "spoken word", "sport", "sports", "podcast", "politics", "conspiracy", "comedy", "storytelling", "freeform", "public"] },
   { id: "eclectic", label: "Eclectic & other", color: "#9aa0c4", words: ["eclectic", "variety", "experimental", "avant-garde", "noise", "underground", "independent", "mixed", "various"] },
 ];
 
 export const FAMILY_BY_ID = Object.fromEntries(FAMILIES.map((f) => [f.id, f])) as Record<FamilyId, Family>;
 
-function familyFor(tags: string[]): FamilyId {
-  if (tags.length === 0) return "eclectic";
+/**
+ * Many stations have no tags, or only place tags ("usa", "brazil"), but say
+ * what they are in their name: "Jazz FM", "Rock Antenne", "Radio Cristiana",
+ * "Country 104". These are the words trusted in a name (whole words or word
+ * starts), leaving out ones too vague to mean a genre there ("world",
+ * "public", "space", "club"…).
+ */
+const NAME_WORDS: [FamilyId, RegExp][] = [
+  ["faith", /\b(christ(?!mas)\w*|crist[iaã]\w*|gospel|worship|praise|cat[oó]lic[ao]?|catholic|evangel\w*|iglesia|church|igreja|kirche|bibl\w*|jesus|jes[uú]s|adventist\w*|baptist|pentecost\w*|quran|qur'?an|cor[aã]n|islam\w*|sunnah|bhajan|devotional|kirtan|torah)(?!\w)/],
+  ["country", /\b(country|americana|bluegrass|honky ?tonk)\b/],
+  ["classical", /\b(classical|klassik|clasica|clásica|classique|classica|opera|baroque|symphon\w*|orchestra|klassisk)\b/],
+  ["jazz", /\b(jazz|blues|soul|funk|r ?(?:&|n) ?b|motown|swing|disco)\b/],
+  ["hiphop", /\b(hip ?-?hop|rap|reggae|dancehall|ska|trap|afrobeats?)\b/],
+  ["electronic", /\b(techno|trance|edm|dubstep|drum ?(?:and|n|&|'n') ?bass|dnb|psytrance|synthwave|electro|electronic|house music|deep house|dance)\b/],
+  ["rock", /\b(rock|metal|punk|grunge|indie|alternative|alt rock)\b/],
+  ["chill", /\b(ambient|chill|chillout|lounge|downtempo|lo-?fi|meditation|relax\w*|easy listening|sleep)\b/],
+  ["world", /\b(folk|latin[ao]?|salsa|cumbia|tango|bachata|reggaeton|samba|bossa|flamenco|celtic|bollywood|arabic|balkan|andean?|maori|polynesian|kpop|k-pop|j-pop|enka|ranchera|banda|norte[ñn]o|regional mexicano?)\b/],
+  ["pop", /\b(pop|hits|top ?40|oldies|charts?|[5-9]0s|00s)\b/],
+  ["talk", /\b(news|talk|noticias|nachrichten|info|informa\w*|sports?|deportes|college|university|universit\w*|community|public radio|npr|bbc radio 4|parliament|comedy|podcast)\b/],
+];
+
+function familyFromName(name: string): FamilyId | null {
+  const n = name.toLowerCase();
+  for (const [id, re] of NAME_WORDS) if (re.test(n)) return id;
+  return null;
+}
+
+export function familyFor(tags: string[], name = ""): FamilyId {
+  if (tags.length === 0) return familyFromName(name) ?? "eclectic";
   let best: FamilyId = "eclectic";
   let bestScore = 0;
   for (const f of FAMILIES) {
@@ -128,11 +159,16 @@ function familyFor(tags: string[]): FamilyId {
       if (f.words.includes(t)) score += 2;
       else if (f.words.some((w) => w.length > 3 && t.includes(w))) score += 1;
     }
+    // Faith and country stations are usually also tagged with a style
+    // ("christian, pop", "country, hits"): let them win a tie
+    if (score > 0 && (f.id === "faith" || f.id === "country")) score += 0.5;
     if (score > bestScore) {
       best = f.id;
       bestScore = score;
     }
   }
+  // Tags that only say where it is (or "music", "fm"): try the name
+  if (bestScore === 0) return familyFromName(name) ?? "eclectic";
   return best;
 }
 
@@ -206,7 +242,7 @@ function toStation(s: ApiStation): Station {
     bitrate: s.bitrate || undefined,
     clicks: s.clickcount || 0,
     votes: s.votes || 0,
-    family: familyFor(tags),
+    family: familyFor(tags, s.name),
     hls: !!s.hls || /\.m3u8(\?|$)/i.test(s.url_resolved) || undefined,
   };
 }
