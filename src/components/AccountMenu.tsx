@@ -27,6 +27,8 @@ interface Props {
   onVisualiser: (on: boolean) => void;
   visualStyle: "ripples" | "pulse" | "both";
   onVisualStyle: (v: "ripples" | "pulse" | "both") => void;
+  beatSense: "calm" | "normal" | "lively";
+  onBeatSense: (v: "calm" | "normal" | "lively") => void;
   /** Some effects were switched off because this device was struggling */
   reduced: boolean;
   onRestoreEffects: () => void;
@@ -266,6 +268,30 @@ export default function AccountMenu(p: Props) {
                     {label}
                   </button>
                 ))}
+              </div>
+            )}
+            {p.visualiser && p.visualStyle !== "ripples" && (
+              <div className="mt-2 ml-7 flex items-center gap-2 text-[12px]">
+                <span className="text-muted-foreground">Beat</span>
+                <span className="inline-flex rounded-full ring-1 ring-ink/15 p-0.5" role="radiogroup" aria-label="Pulse sensitivity">
+                  {(
+                    [
+                      ["calm", "Calm"],
+                      ["normal", "Normal"],
+                      ["lively", "Lively"],
+                    ] as const
+                  ).map(([v, label]) => (
+                    <button
+                      key={v}
+                      role="radio"
+                      aria-checked={p.beatSense === v}
+                      onClick={() => p.onBeatSense(v)}
+                      className={`px-2.5 py-1 rounded-full transition ${p.beatSense === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
               </div>
             )}
           </div>

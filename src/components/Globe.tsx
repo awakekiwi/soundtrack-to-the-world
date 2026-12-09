@@ -982,7 +982,7 @@ const pulseFragment = `
   }
 `;
 
-function PulseRings({ station, getBass }: { station: Station; getBass: () => number }) {
+function PulseRings({ station, getBeat }: { station: Station; getBeat: () => number }) {
   const uniforms = useMemo(
     () => ({
       uSrc: { value: new THREE.Vector3() },
@@ -993,8 +993,6 @@ function PulseRings({ station, getBass }: { station: Station; getBass: () => num
     []
   );
   const rings = useRef<{ at: number; power: number }[]>([]);
-  const avg = useRef(0);
-  const last = useRef(0);
   useEffect(() => {
     uniforms.uSrc.value.copy(latLongToVector3(station.lat, station.lon, 1).normalize());
     uniforms.uColor.value.set(FAMILY_BY_ID[station.family].color);
@@ -1002,17 +1000,11 @@ function PulseRings({ station, getBass }: { station: Station; getBass: () => num
   }, [station, uniforms]);
   useFrame(() => {
     const now = performance.now();
-    const e = getBass();
-    if (e >= 0) {
-      // A beat: clearly above the recent average, and not too soon after the last
-      const a = avg.current;
-      if (e > 0.2 && e > a * 1.3 + 0.04 && now - last.current > 260) {
-        last.current = now;
-        const power = Math.min(1, 0.45 + (e - a) * 2.2);
-        rings.current.push({ at: now, power });
-        if (rings.current.length > PULSE_RINGS) rings.current.shift();
-      }
-      avg.current = a + (e - a) * 0.06;
+    // The beat itself is found on the audio side (src/lib/beat.ts)
+    const power = getBeat();
+    if (power > 0) {
+      rings.current.push({ at: now, power });
+      if (rings.current.length > PULSE_RINGS) rings.current.shift();
     }
     rings.current = rings.current.filter((r) => now - r.at < PULSE_MS);
     for (let i = 0; i < PULSE_RINGS; i++) {
@@ -1281,7 +1273,7 @@ export interface GlobeProps {
   waveAt?: number;
   /** Visualiser style: ripples in the ground, pulse rings on the beat, or both */
   visualStyle?: "ripples" | "pulse" | "both";
-  getBass?: () => number;
+  getBeat?: () => number;
   stations: Station[];
   matchMask: Uint8Array;
   filtering: boolean;
@@ -1315,7 +1307,7 @@ export interface GlobeProps {
   visualiser?: boolean;
 }
 
-function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle, visualiser = false, waveAt = 0, friends = [], onJoinFriend, visualStyle = "ripples", getBass }: GlobeProps) {
+function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle, visualiser = false, waveAt = 0, friends = [], onJoinFriend, visualStyle = "ripples", getBeat }: GlobeProps) {
   // Even-density thinning: once for everyone, and again among the matches
   // when a search or filter is on
   const rank = preferQuiet ? rankQuiet : rankPopular;
@@ -1376,7 +1368,7 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
       <Picker stations={stations} matchMask={matchMask} levels={levels} onHover={setHover} onSelect={onSelect} />
       <CameraRig flyTarget={flyTarget} drifting={drifting} glideTo={playing && current ? current : null} sweepRef={sweepStart} />
       {current && playing && <SignalSweep station={current} startRef={sweepStart} />}
-      {visualiser && visualStyle !== "ripples" && current && playing && getBass && <PulseRings station={current} getBass={getBass} />}
+      {visualiser && visualStyle !== "ripples" && current && playing && getBeat && <PulseRings station={current} getBeat={getBeat} />}
       {friends.map((f) => (
         <FriendMarker key={f.id} f={f} onJoin={onJoinFriend} />
       ))}

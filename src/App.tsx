@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import type { BeatSensitivity } from "@/lib/beat";
 import { Loader2, RotateCw } from "lucide-react";
 import {
   EMPTY_FILTERS,
@@ -265,6 +266,23 @@ export default function App() {
     setVisualStyleState(v);
     try {
       localStorage.setItem("stw.visualStyle", v);
+    } catch {
+      /* fine */
+    }
+  };
+  // How readily the pulse rings fire
+  const [beatSense, setBeatSenseState] = useState<BeatSensitivity>(() => {
+    try {
+      const v = localStorage.getItem("stw.beatSense");
+      return v === "calm" || v === "lively" ? v : "normal";
+    } catch {
+      return "normal";
+    }
+  });
+  const setBeatSense = (v: BeatSensitivity) => {
+    setBeatSenseState(v);
+    try {
+      localStorage.setItem("stw.beatSense", v);
     } catch {
       /* fine */
     }
@@ -751,7 +769,7 @@ export default function App() {
             placeNames={placeNames && quality < 1}
             visualiser={visualiser}
             visualStyle={visualStyle}
-            getBass={radio.bass}
+            getBeat={() => radio.beat(beatSense)}
             onStruggle={quality < 4 ? () => setQuality((q) => Math.min(4, q + 1)) : undefined}
             liveClouds={liveClouds}
             onReady={() => setGlobeReady(true)}
@@ -1040,6 +1058,8 @@ export default function App() {
             onVisualiser={setVisualiser}
             visualStyle={visualStyle}
             onVisualStyle={setVisualStyle}
+            beatSense={beatSense}
+            onBeatSense={setBeatSense}
             reduced={quality > 0}
             onRestoreEffects={() => setQuality(0)}
             onPro={() => setProOpen(true)}

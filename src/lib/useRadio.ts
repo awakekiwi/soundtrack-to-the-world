@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BeatDetector, type BeatSensitivity } from "./beat";
 import type Hls from "hls.js";
 import { streamsFor } from "./dedupe";
 import { PROXY_URL } from "./config";
@@ -103,7 +104,8 @@ class LevelMeter {
   private src: MediaStreamAudioSourceNode | null = null;
   private sink: GainNode | null = null;
   private buf = new Uint8Array(1024);
-  private freq = new Uint8Array(512);
+  private freq = new Float32Array(512);
+  private beats = new BeatDetector();
   private level = 0;
   private lastSound = 0;
 
@@ -147,13 +149,13 @@ class LevelMeter {
     this.level = 0;
   }
 
-  /** Bass energy right now (0–1, unsmoothed), for finding the beat; -1 when unreadable */
-  bass(): number {
+  /** Call once a frame: a beat's strength (0–1) when one lands, 0 between beats, -1 when unreadable */
+  beat(sensitivity: BeatSensitivity = "normal"): number {
     if (!this.analyser) return -1;
-    if (performance.now() - this.lastSound > 3000) return -1;
-    this.analyser.getByteFrequencyData(this.freq);
-    // Roughly 45–190 Hz: kick drums and bass lines
-    return (this.freq[1] + this.freq[2] + this.freq[3] + this.freq[4]) / (4 * 255);
+    const now = performance.now();
+    if (now - this.lastSound > 3000) return -1;
+    this.analyser.getFloatFrequencyData(this.freq);
+    return this.beats.step(this.freq, now, sensitivity);
   }
 
   /** 0–1 when the audio can be measured, -1 when it can't */
@@ -597,7 +599,7 @@ export function useRadio({
 
   /** How loud it is right now (0–1), or -1 if this station can't be measured */
   const level = useCallback(() => meter.current.read(), []);
-  const bass = useCallback(() => meter.current.bass(), []);
+  const beat = useCallback((s?: BeatSensitivity) => meter.current.beat(s), []);
 
-  return { station, status, volume, setVolume, slow, slowLink, dismissSlowLink: () => setSlowLink(false), ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level, bass };
+  return { station, status, volume, setVolume, slow, slowLink, dismissSlowLink: () => setSlowLink(false), ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level, beat };
 }
