@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
+        android:requestLegacyExternalStorage="true"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -51,4 +52,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The wake-up alarm -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Saving recordings to Documents (only Android 9 and older need asking) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 </manifest>

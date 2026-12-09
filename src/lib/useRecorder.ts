@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PROXY_URL } from "./config";
 import { recordHls } from "./hlsRecord";
 import type { Station } from "./stations";
+import { saveFile } from "./saveFile";
 
 /** Stop and save automatically past this, so a forgotten recording can't eat all the memory */
 const MAX_BYTES = 400 * 1024 * 1024;
@@ -37,16 +38,6 @@ function fileName(s: Station, startedAt: number, ext: string) {
   return `${name} – ${when}.${ext}`;
 }
 
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
 
 /**
  * Records a station by saving its stream exactly as it arrives: a perfect
@@ -66,7 +57,9 @@ export function useRecorder() {
   const save = useCallback(() => {
     const i = info.current;
     if (!i || chunks.current.length === 0) return;
-    download(new Blob(chunks.current as BlobPart[], { type: i.type || "audio/mpeg" }), fileName(i.station, i.startedAt, extFor(i.type, i.station.codec)));
+    const blob = new Blob(chunks.current as BlobPart[], { type: i.type || "audio/mpeg" });
+    // Website: a normal download. App: written into Documents (see saveFile)
+    saveFile(blob, fileName(i.station, i.startedAt, extFor(i.type, i.station.codec))).then((msg) => msg && setError(msg));
   }, []);
 
   const finish = useCallback(
