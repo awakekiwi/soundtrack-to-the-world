@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
  * One line of text that, when it's too long to fit, glides slowly across
  * and back like a car-radio display: pausing at the start, easing over to
  * show the end, pausing, then easing home. Short text just sits still.
- * With "reduce motion" on, long text wraps onto two lines instead.
+ * With "reduce motion" on (many phones turn it on with battery saver), long
+ * text stays on one line and ends in "…" instead of moving.
  */
 const SPEED = 28; // pixels per second
 const PAUSE_MS = 2400;
@@ -60,7 +61,7 @@ export default function Marquee({ children, className = "", title }: { children:
     <span
       ref={box}
       title={title}
-      className={`block min-w-0 overflow-hidden ${reduceMotion ? "" : "whitespace-nowrap"} ${className}`}
+      className={`block min-w-0 overflow-hidden whitespace-nowrap ${reduceMotion ? "text-ellipsis" : ""} ${className}`}
       style={
         moving
           ? {
@@ -74,7 +75,7 @@ export default function Marquee({ children, className = "", title }: { children:
     >
       {/* No padding here: the measured width must be the text alone, or it
           can mistake its own padding for "doesn't fit" and never stop */}
-      <span ref={inner} className={`inline-block ${reduceMotion ? "line-clamp-2" : ""}`}>
+      <span ref={inner} className={reduceMotion ? "" : "inline-block"}>
         {children}
       </span>
     </span>
