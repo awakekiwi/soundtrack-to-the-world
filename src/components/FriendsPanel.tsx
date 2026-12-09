@@ -39,7 +39,7 @@ export default function FriendsPanel(p: Props) {
   useAutoHide(root, true, p.onClose);
 
   const shell = (body: React.ReactNode) => (
-    <div ref={root} className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+    <div ref={root} className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-ink/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="flex items-center gap-2 text-sm font-display">
           <Users className="w-4 h-4 text-primary" /> Friends
@@ -74,7 +74,7 @@ export default function FriendsPanel(p: Props) {
   return shell(
     <div className="pb-3">
       {/* You */}
-      <div className="px-4 pt-2 pb-3 border-b border-white/10 space-y-2.5">
+      <div className="px-4 pt-2 pb-3 border-b border-ink/10 space-y-2.5">
         <div className="flex items-center gap-2 text-[13px]">
           <span className="text-muted-foreground">You appear as</span>
           {editing ? (
@@ -91,7 +91,7 @@ export default function FriendsPanel(p: Props) {
                 value={draft}
                 maxLength={40}
                 onChange={(e) => setDraft(e.target.value)}
-                className="flex-1 min-w-0 bg-white/5 ring-1 ring-white/15 rounded-md px-2 py-0.5 outline-none focus:ring-primary/60"
+                className="flex-1 min-w-0 bg-ink/5 ring-1 ring-ink/15 rounded-md px-2 py-0.5 outline-none focus:ring-primary/60"
               />
               <button className="tap p-1 text-primary" aria-label="Save name">
                 <Check className="w-4 h-4" />
@@ -114,7 +114,7 @@ export default function FriendsPanel(p: Props) {
             Share what I&apos;m playing
             <span className="block text-[11.5px] text-muted-foreground">Only your friends see it. Off by default.</span>
           </span>
-          <span className={`w-9 h-5 rounded-full shrink-0 relative transition ${p.share ? "bg-primary" : "bg-white/15"}`}>
+          <span className={`w-9 h-5 rounded-full shrink-0 relative transition ${p.share ? "bg-primary" : "bg-ink/15"}`}>
             <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${p.share ? "left-[18px]" : "left-0.5"}`} />
           </span>
         </button>
@@ -131,7 +131,7 @@ export default function FriendsPanel(p: Props) {
           const color = f.station.family ? FAMILY_BY_ID[f.station.family]?.color : undefined;
           const here = p.playingId === f.station.id;
           return (
-            <div key={f.id} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5">
+            <div key={f.id} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-ink/5">
               <Avatar name={f.name} color={color} live />
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-medium truncate">{f.name}</div>
@@ -152,7 +152,7 @@ export default function FriendsPanel(p: Props) {
           );
         })}
         {quiet.map((f) => (
-          <div key={f.id} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5">
+          <div key={f.id} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-ink/5">
             <Avatar name={f.name} />
             <div className="min-w-0 flex-1">
               <div className="text-[13px] truncate text-foreground/80">{f.name}</div>
@@ -197,7 +197,7 @@ export default function FriendsPanel(p: Props) {
 function Avatar({ name, color, live }: { name: string; color?: string; live?: boolean }) {
   return (
     <span
-      className="relative w-8 h-8 shrink-0 rounded-full grid place-items-center text-[13px] font-medium bg-white/10"
+      className="relative w-8 h-8 shrink-0 rounded-full grid place-items-center text-[13px] font-medium bg-ink/10"
       style={live ? { boxShadow: `0 0 0 2px ${color ?? "hsl(var(--primary))"}` } : undefined}
     >
       {name.slice(0, 1).toUpperCase()}

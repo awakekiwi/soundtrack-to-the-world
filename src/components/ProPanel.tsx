@@ -47,12 +47,12 @@ export default function ProPanel(p: Props) {
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center p-3 bg-black/60 backdrop-blur-sm animate-in fade-in" onClick={p.onClose}>
       <div
-        className="relative w-full max-w-[420px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-popover/95 ring-1 ring-white/10 shadow-2xl p-5 sm:p-6"
+        className="relative w-full max-w-[420px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-popover/95 ring-1 ring-ink/10 shadow-2xl p-5 sm:p-6"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Soundtrack to the World Pro"
       >
-        <button onClick={p.onClose} className="tap absolute top-3 right-3 p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-white/10" aria-label="Close">
+        <button onClick={p.onClose} className="tap absolute top-3 right-3 p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-ink/10" aria-label="Close">
           <X className="w-4 h-4" />
         </button>
 
@@ -103,7 +103,7 @@ export default function ProPanel(p: Props) {
                 Founding listener price for our first 1,000 supporters, with a ★ on your account. Then {PRICE_FULL}.
               </p>
               {IS_NATIVE ? (
-                <div className="mt-3 w-full rounded-xl py-2.5 text-center text-sm bg-white/5 text-muted-foreground">Coming soon to the app</div>
+                <div className="mt-3 w-full rounded-xl py-2.5 text-center text-sm bg-ink/5 text-muted-foreground">Coming soon to the app</div>
               ) : (
                 <button
                   onClick={buy}

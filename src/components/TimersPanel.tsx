@@ -21,7 +21,7 @@ interface Props {
 
 const chip = (on: boolean) =>
   `tap px-3 py-1.5 rounded-full text-xs ring-1 transition active:scale-95 ${
-    on ? "bg-primary/20 text-primary ring-primary/50" : "ring-white/10 text-foreground/80 hover:bg-white/10"
+    on ? "bg-primary/20 text-primary ring-primary/50" : "ring-ink/10 text-foreground/80 hover:bg-ink/10"
   }`;
 
 /** Sleep timer and wake-up alarm, in one small panel above the player */
@@ -38,14 +38,14 @@ export default function TimersPanel(p: Props) {
   const toggleDay = (d: number) => set({ days: a.days.includes(d) ? a.days.filter((x) => x !== d) : [...a.days, d].sort() });
 
   return (
-    <div ref={root} className="pointer-events-auto w-full sm:w-[360px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+    <div ref={root} className="pointer-events-auto w-full sm:w-[360px] ml-auto rounded-2xl bg-popover/85 backdrop-blur-xl ring-1 ring-ink/10 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="text-sm font-display">Sleep &amp; wake</span>
         <HideButton onClick={p.onClose} />
       </div>
 
       {/* Sleep timer */}
-      <section className="px-4 py-3 border-b border-white/10">
+      <section className="px-4 py-3 border-b border-ink/10">
         <div className="flex items-center gap-2 text-[13px] mb-2">
           <Moon className="w-4 h-4 text-primary" />
           {p.sleep.active ? (
@@ -76,7 +76,7 @@ export default function TimersPanel(p: Props) {
             Wake-up alarm
             {a.on && p.next && <span className="text-muted-foreground"> · {untilText(p.next)}</span>}
           </span>
-          <span className={`w-9 h-5 rounded-full shrink-0 relative transition ${a.on ? "bg-primary" : "bg-white/15"}`}>
+          <span className={`w-9 h-5 rounded-full shrink-0 relative transition ${a.on ? "bg-primary" : "bg-ink/15"}`}>
             <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${a.on ? "left-[18px]" : "left-0.5"}`} />
           </span>
         </button>
@@ -87,7 +87,7 @@ export default function TimersPanel(p: Props) {
               type="time"
               value={a.time}
               onChange={(e) => e.target.value && set({ time: e.target.value, on: true })}
-              className="bg-white/5 ring-1 ring-white/10 rounded-lg px-2.5 py-1.5 text-lg tabular-nums outline-none focus:ring-primary/60 [color-scheme:dark]"
+              className="bg-ink/5 ring-1 ring-ink/10 rounded-lg px-2.5 py-1.5 text-lg tabular-nums outline-none focus:ring-primary/60"
               aria-label="Alarm time"
             />
             <div className="flex gap-1" aria-label="Repeat on">
@@ -95,7 +95,7 @@ export default function TimersPanel(p: Props) {
                 <button
                   key={d}
                   onClick={() => toggleDay(d)}
-                  className={`tap w-7 h-7 rounded-full text-[11px] transition ${a.days.includes(d) ? "bg-primary/25 text-primary ring-1 ring-primary/50" : "text-muted-foreground hover:bg-white/10"}`}
+                  className={`tap w-7 h-7 rounded-full text-[11px] transition ${a.days.includes(d) ? "bg-primary/25 text-primary ring-1 ring-primary/50" : "text-muted-foreground hover:bg-ink/10"}`}
                   aria-pressed={a.days.includes(d)}
                   title={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]}
                 >
@@ -112,7 +112,7 @@ export default function TimersPanel(p: Props) {
               <select
                 value={wakeTo?.id}
                 onChange={(e) => set({ station: choices.find((s) => s.id === e.target.value) })}
-                className="w-full bg-white/5 ring-1 ring-white/10 rounded-lg px-2.5 py-2 text-sm outline-none focus:ring-primary/60"
+                className="w-full bg-ink/5 ring-1 ring-ink/10 rounded-lg px-2.5 py-2 text-sm outline-none focus:ring-primary/60"
               >
                 {choices.map((s) => (
                   <option key={s.id} value={s.id} className="bg-popover">

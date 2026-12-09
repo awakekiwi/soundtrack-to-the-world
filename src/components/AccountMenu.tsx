@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { AudioWaveform, Check, Cloud, CloudOff, FlaskConical, Gauge, MapPin, Crown, Loader2, LogOut, Mail, RefreshCw, UserRound, X } from "lucide-react";
+import { AudioWaveform, Check, Contrast, Cloud, CloudOff, FlaskConical, Gauge, MapPin, Crown, Loader2, LogOut, Mail, RefreshCw, UserRound, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { SyncStatus } from "@/lib/useAccount";
 import { SmallPrint } from "./ProPanel";
+import type { ThemeMode } from "@/lib/useTheme";
 
 interface Props {
   user: User | null;
@@ -29,6 +30,8 @@ interface Props {
   onRestoreEffects: () => void;
   /** Open the Pro panel */
   onPro: () => void;
+  theme: ThemeMode;
+  onTheme: (m: ThemeMode) => void;
   /** Changes whenever something asks for the menu to open (e.g. "sign in to get Pro") */
   openSignal?: number;
 }
@@ -85,7 +88,7 @@ export default function AccountMenu(p: Props) {
       <button
         onClick={() => setOpen(!open)}
         className={`relative w-10 h-10 rounded-full flex items-center justify-center ring-1 backdrop-blur-xl transition active:scale-95 ${
-          p.user ? "bg-primary/20 ring-primary/50 text-primary" : "bg-popover/70 ring-white/15 text-foreground/80 hover:text-foreground"
+          p.user ? "bg-primary/20 ring-primary/50 text-primary" : "bg-popover/70 ring-ink/15 text-foreground/80 hover:text-foreground"
         }`}
         aria-label={p.user ? "Your account" : "Sign in"}
         title={p.user ? "Your account" : "Sign in to sync across devices"}
@@ -95,10 +98,10 @@ export default function AccountMenu(p: Props) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[min(320px,calc(100vw-24px))] max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain scroll-thin rounded-2xl bg-popover/95 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-150 origin-top-right">
+        <div className="absolute right-0 mt-2 w-[min(320px,calc(100vw-24px))] max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain scroll-thin rounded-2xl bg-popover/95 backdrop-blur-xl ring-1 ring-ink/10 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-150 origin-top-right">
           <div className="flex items-start justify-between gap-2 mb-3">
             <div className="font-display italic text-lg leading-tight">{p.user ? "Your account" : "Sign in"}</div>
-            <button onClick={() => setOpen(false)} className="tap p-1 -m-1 rounded-full hover:bg-white/10 text-muted-foreground" aria-label="Close">
+            <button onClick={() => setOpen(false)} className="tap p-1 -m-1 rounded-full hover:bg-ink/10 text-muted-foreground" aria-label="Close">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -122,7 +125,7 @@ export default function AccountMenu(p: Props) {
                     <CloudOff className="w-4 h-4 text-red-300" /> Couldn't sync. Your changes are kept here.
                   </>
                 )}
-                <button onClick={p.onSyncNow} className="ml-auto p-1.5 rounded-full hover:bg-white/10 text-muted-foreground" aria-label="Sync now" title="Sync now">
+                <button onClick={p.onSyncNow} className="ml-auto p-1.5 rounded-full hover:bg-ink/10 text-muted-foreground" aria-label="Sync now" title="Sync now">
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -152,7 +155,7 @@ export default function AccountMenu(p: Props) {
                   }}
                   onKeyDown={(e) => e.key === "Enter" && sendLink()}
                   placeholder="you@example.com"
-                  className="flex-1 min-w-0 bg-white/5 ring-1 ring-white/10 focus:ring-white/30 rounded-lg px-3 py-2 text-sm outline-none"
+                  className="flex-1 min-w-0 bg-ink/5 ring-1 ring-ink/10 focus:ring-ink/30 rounded-lg px-3 py-2 text-sm outline-none"
                   autoComplete="email"
                 />
                 <button
@@ -168,14 +171,14 @@ export default function AccountMenu(p: Props) {
               {p.googleOn && (
                 <>
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
+                    <span className="h-px flex-1 bg-ink/10" /> or <span className="h-px flex-1 bg-ink/10" />
                   </div>
                   <button
                     onClick={async () => {
                       const err = await p.onGoogle();
                       if (err) setMsg({ ok: false, text: err });
                     }}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg ring-1 ring-white/15 hover:ring-white/30 py-2 text-sm"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg ring-1 ring-ink/15 hover:ring-ink/30 py-2 text-sm"
                   >
                     <GoogleMark /> Continue with Google
                   </button>
@@ -197,7 +200,7 @@ export default function AccountMenu(p: Props) {
             {!p.isPro && <span className="text-[11px] text-muted-foreground">pay once, keep forever</span>}
           </button>
           {/* Settings that apply signed in or not */}
-          <div className="mt-4 pt-3 border-t border-white/10">
+          <div className="mt-4 pt-3 border-t border-ink/10">
             <button
               role="switch"
               aria-checked={p.dataSaver}
@@ -211,7 +214,7 @@ export default function AccountMenu(p: Props) {
                   Plays the lightest version of each station, where it has one. Handy on mobile data or a slow connection.
                 </span>
               </span>
-              <span className={`mt-0.5 w-9 h-5 rounded-full shrink-0 relative transition ${p.dataSaver ? "bg-primary" : "bg-white/15"}`}>
+              <span className={`mt-0.5 w-9 h-5 rounded-full shrink-0 relative transition ${p.dataSaver ? "bg-primary" : "bg-ink/15"}`}>
                 <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${p.dataSaver ? "left-[18px]" : "left-0.5"}`} />
               </span>
             </button>
@@ -243,8 +246,26 @@ export default function AccountMenu(p: Props) {
               note="The music ripples out across the earth from the station playing. Shortcut: V"
             />
           </div>
+          <div className="mt-3 flex items-start gap-3">
+            <Contrast className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm">Appearance</div>
+              <div className="text-[12px] text-muted-foreground leading-snug">Light or dark panels. Auto follows your device.</div>
+              <div className="mt-2 inline-flex rounded-full ring-1 ring-ink/15 p-0.5 text-[12px]">
+                {(["auto", "light", "dark"] as const).map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => p.onTheme(v)}
+                    className={`px-3 py-1 rounded-full transition ${p.theme === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {v === "auto" ? "Auto" : v === "light" ? "Light" : "Dark"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
           {p.reduced && (
-            <div className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-[12px] text-muted-foreground leading-snug">
+            <div className="mt-3 rounded-xl bg-ink/5 px-3 py-2 text-[12px] text-muted-foreground leading-snug">
               Some effects are paused to keep the globe smooth on this device.{" "}
               <button onClick={p.onRestoreEffects} className="text-primary hover:underline underline-offset-2">
                 Turn them back on
@@ -252,17 +273,17 @@ export default function AccountMenu(p: Props) {
             </div>
           )}
           {/* Experiments: newer ideas that may not always get it right */}
-          <div className="mt-3 pt-3 border-t border-white/10">
+          <div className="mt-3 pt-3 border-t border-ink/10">
             <div className="flex items-start gap-3">
               <FlaskConical className={`w-4 h-4 mt-0.5 shrink-0 ${p.adSkip !== "off" ? "text-primary" : "text-muted-foreground"}`} />
               <div className="flex-1 min-w-0">
                 <div className="text-sm">
-                  Ad skip <span className="ml-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-white/10 text-muted-foreground">Experiment</span>
+                  Ad skip <span className="ml-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-ink/10 text-muted-foreground">Experiment</span>
                 </div>
                 <div className="text-[12px] text-muted-foreground leading-snug">
                   Some stations flag their ad breaks. When one does, quiet it till the music's back, or hop to another station.
                 </div>
-                <div className="mt-2 inline-flex rounded-full ring-1 ring-white/15 p-0.5 text-[12px]">
+                <div className="mt-2 inline-flex rounded-full ring-1 ring-ink/15 p-0.5 text-[12px]">
                   {(["off", "quiet", "hop"] as const).map((v) => (
                     <button
                       key={v}
@@ -276,7 +297,7 @@ export default function AccountMenu(p: Props) {
               </div>
             </div>
           </div>
-          <SmallPrint className="block mt-4 pt-3 border-t border-white/10 text-[11px] text-muted-foreground/70 text-center" />
+          <SmallPrint className="block mt-4 pt-3 border-t border-ink/10 text-[11px] text-muted-foreground/70 text-center" />
         </div>
       )}
     </div>
@@ -291,7 +312,7 @@ function Switch({ on, onChange, icon, title, note }: { on: boolean; onChange: (o
         <span className="block text-sm">{title}</span>
         <span className="block text-[12px] text-muted-foreground leading-snug">{note}</span>
       </span>
-      <span className={`mt-0.5 w-9 h-5 rounded-full shrink-0 relative transition ${on ? "bg-primary" : "bg-white/15"}`}>
+      <span className={`mt-0.5 w-9 h-5 rounded-full shrink-0 relative transition ${on ? "bg-primary" : "bg-ink/15"}`}>
         <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
       </span>
     </button>

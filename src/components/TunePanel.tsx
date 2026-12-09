@@ -87,7 +87,7 @@ export default function TunePanel(p: Props) {
   }, [p.matched, f.gemsOnly]);
 
   return (
-    <div ref={root} className="pointer-events-auto w-full sm:w-[340px] rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] flex flex-col max-h-full min-h-0 overflow-hidden">
+    <div ref={root} className="pointer-events-auto w-full sm:w-[340px] rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-ink/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] flex flex-col max-h-full min-h-0 overflow-hidden">
       {/* Search row (always visible) */}
       <div className="flex items-center gap-2 px-3 py-2.5 shrink-0">
         <Search className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -136,7 +136,7 @@ export default function TunePanel(p: Props) {
         <button
           onClick={() => setOpen(!open)}
           className={`flex items-center gap-1.5 shrink-0 pl-2.5 pr-3 py-1.5 sm:pl-2 sm:pr-2.5 sm:py-1 rounded-full text-[13px] sm:text-[12px] font-medium ring-1 transition active:scale-95 ${
-            open ? "ring-white/15 text-muted-foreground hover:text-foreground" : "bg-primary/15 ring-primary/40 text-primary hover:bg-primary/25"
+            open ? "ring-ink/15 text-muted-foreground hover:text-foreground" : "bg-primary/15 ring-primary/40 text-primary hover:bg-primary/25"
           }`}
           aria-label={open ? "Hide filters" : "Show filters"}
           aria-expanded={open}
@@ -177,7 +177,7 @@ export default function TunePanel(p: Props) {
           {open && f.families.length > 0 && !addingStyle && (
             <button
               onClick={() => setAddingStyle(true)}
-              className="flex items-center gap-1 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full border border-dashed border-white/25 text-[12px] sm:text-[11px] text-muted-foreground hover:text-foreground"
+              className="flex items-center gap-1 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full border border-dashed border-ink/25 text-[12px] sm:text-[11px] text-muted-foreground hover:text-foreground"
             >
               <Plus className="w-3 h-3" /> Style
             </button>
@@ -191,7 +191,7 @@ export default function TunePanel(p: Props) {
       )}
 
       {open && (
-        <div className="flex flex-col flex-1 min-h-0 border-t border-white/10 animate-in fade-in slide-in-from-top-1 duration-200">
+        <div className="flex flex-col flex-1 min-h-0 border-t border-ink/10 animate-in fade-in slide-in-from-top-1 duration-200">
           {/* Sound families (tucked away once one is picked: see above) */}
           {/* While results are listed, the chips fold into one sideways-
               scrolling row so the list gets the room */}
@@ -209,7 +209,7 @@ export default function TunePanel(p: Props) {
                   key={fam.id}
                   onClick={() => pickStyle(fam.id)}
                   className={`flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full text-[12px] ring-1 transition ${
-                    on ? "bg-white/15 ring-white/25 text-foreground" : "ring-white/10 text-muted-foreground hover:text-foreground hover:ring-white/20"
+                    on ? "bg-ink/15 ring-ink/25 text-foreground" : "ring-ink/10 text-muted-foreground hover:text-foreground hover:ring-ink/20"
                   }`}
                   style={on ? { boxShadow: `inset 0 0 0 1px ${fam.color}66` } : undefined}
                 >
@@ -224,7 +224,7 @@ export default function TunePanel(p: Props) {
 
           {/* Language + gems */}
           <div className={`px-3 pb-3 flex items-center gap-2 shrink-0 ${showStyles ? "pt-2.5" : "pt-1"}`}>
-            <label className="flex items-center gap-1.5 flex-1 min-w-0 rounded-full ring-1 ring-white/10 px-2.5 py-1 text-[12px]">
+            <label className="flex items-center gap-1.5 flex-1 min-w-0 rounded-full ring-1 ring-ink/10 px-2.5 py-1 text-[12px]">
               <Globe2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               <select
                 value={f.language}
@@ -243,7 +243,7 @@ export default function TunePanel(p: Props) {
             <button
               onClick={() => set({ gemsOnly: !f.gemsOnly })}
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] ring-1 transition ${
-                f.gemsOnly ? "ring-accent/60 text-accent bg-accent/10" : "ring-white/10 text-muted-foreground hover:text-foreground"
+                f.gemsOnly ? "ring-accent/60 text-accent bg-accent/10" : "ring-ink/10 text-muted-foreground hover:text-foreground"
               }`}
               title="Hidden gems: stations hardly anyone is listening to right now"
             >
@@ -253,7 +253,7 @@ export default function TunePanel(p: Props) {
 
           {/* Results */}
           {active && (
-            <div className="border-t border-white/10 flex flex-col flex-1 min-h-0">
+            <div className="border-t border-ink/10 flex flex-col flex-1 min-h-0">
               <div className="px-3 py-2 text-[11px] uppercase tracking-wider text-muted-foreground flex justify-between shrink-0">
                 <span>{p.searching ? "Searching…" : `${p.matched.length.toLocaleString()} on the globe`}</span>
                 {p.matched.length > list.length && <span>showing {list.length}</span>}
@@ -270,7 +270,7 @@ export default function TunePanel(p: Props) {
                       tabIndex={0}
                       onClick={() => pick(s)}
                       onKeyDown={(e) => e.key === "Enter" && pick(s)}
-                      className={`group w-full text-left flex items-start gap-2.5 px-3 py-1.5 hover:bg-white/5 transition cursor-pointer ${on ? "bg-white/10" : ""}`}
+                      className={`group w-full text-left flex items-start gap-2.5 px-3 py-1.5 hover:bg-ink/5 transition cursor-pointer ${on ? "bg-ink/10" : ""}`}
                     >
                       <span className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ background: fam.color }} />
                       <span className="min-w-0">
@@ -307,7 +307,7 @@ export default function TunePanel(p: Props) {
                 <button
                   onClick={p.onDeepSearch}
                   disabled={p.deepSearching}
-                  className="shrink-0 mx-3 my-2 flex items-center justify-center gap-2 rounded-xl ring-1 ring-white/10 hover:ring-white/25 px-2 py-1.5 text-[12px] text-muted-foreground hover:text-foreground transition disabled:opacity-60"
+                  className="shrink-0 mx-3 my-2 flex items-center justify-center gap-2 rounded-xl ring-1 ring-ink/10 hover:ring-ink/25 px-2 py-1.5 text-[12px] text-muted-foreground hover:text-foreground transition disabled:opacity-60"
                 >
                   {p.deepSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
                   <span className="truncate">Dig deeper: search everywhere for “{f.query.trim()}”</span>
@@ -322,7 +322,7 @@ export default function TunePanel(p: Props) {
           {!active && (
             <button
               onClick={p.onAddStation}
-              className="shrink-0 flex items-center gap-1.5 px-3 py-2 border-t border-white/10 text-[12px] text-muted-foreground hover:text-foreground hover:bg-white/5 transition"
+              className="shrink-0 flex items-center gap-1.5 px-3 py-2 border-t border-ink/10 text-[12px] text-muted-foreground hover:text-foreground hover:bg-ink/5 transition"
             >
               <Plus className="w-3.5 h-3.5" /> Add a station by its stream link
             </button>
@@ -336,9 +336,9 @@ export default function TunePanel(p: Props) {
 /** A small filter chip pinned under the search box, with an × to remove it */
 function Pinned({ children, onRemove, label }: { children: React.ReactNode; onRemove: () => void; label: string }) {
   return (
-    <span className="flex items-center gap-1.5 pl-2.5 pr-1 py-1 sm:pl-2 sm:py-0.5 rounded-full bg-white/10 ring-1 ring-white/15 text-[12px] sm:text-[11px] text-foreground">
+    <span className="flex items-center gap-1.5 pl-2.5 pr-1 py-1 sm:pl-2 sm:py-0.5 rounded-full bg-ink/10 ring-1 ring-ink/15 text-[12px] sm:text-[11px] text-foreground">
       {children}
-      <button onClick={onRemove} className="tap p-0.5 rounded-full hover:bg-white/15 text-muted-foreground hover:text-foreground" aria-label={label}>
+      <button onClick={onRemove} className="tap p-0.5 rounded-full hover:bg-ink/15 text-muted-foreground hover:text-foreground" aria-label={label}>
         <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
       </button>
     </span>

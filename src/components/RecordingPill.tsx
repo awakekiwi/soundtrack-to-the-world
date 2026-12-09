@@ -31,7 +31,7 @@ export function RecordingPill({ rec, now, onStop, onDiscard }: { rec: Recording;
       <button onClick={onStop} className="flex items-center gap-1 ml-1 px-2 py-1 rounded-full bg-red-500/20 hover:bg-red-500/30 text-red-200" title="Stop and save">
         <Square className="w-3 h-3 fill-current" /> Save
       </button>
-      <button onClick={onDiscard} className="p-1 rounded-full hover:bg-white/10 text-muted-foreground" title="Throw it away" aria-label="Discard recording">
+      <button onClick={onDiscard} className="p-1 rounded-full hover:bg-ink/10 text-muted-foreground" title="Throw it away" aria-label="Discard recording">
         <X className="w-3.5 h-3.5" />
       </button>
     </div>
@@ -40,9 +40,9 @@ export function RecordingPill({ rec, now, onStop, onDiscard }: { rec: Recording;
 
 export function Notice({ text, onClose }: { text: string; onClose: () => void }) {
   return (
-    <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-white/15 shadow-xl text-xs max-w-full animate-in fade-in">
+    <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-ink/15 shadow-xl text-xs max-w-full animate-in fade-in">
       <span className="truncate">{text}</span>
-      <button onClick={onClose} className="p-0.5 rounded-full hover:bg-white/10 text-muted-foreground shrink-0" aria-label="Dismiss">
+      <button onClick={onClose} className="p-0.5 rounded-full hover:bg-ink/10 text-muted-foreground shrink-0" aria-label="Dismiss">
         <X className="w-3.5 h-3.5" />
       </button>
     </div>
@@ -54,7 +54,7 @@ export const REC_OK_KEY = "stw.recordingOk.v1";
 /** Shown the first time someone records: what recordings may be used for */
 export function RecordingConsent({ station, onAgree, onCancel }: { station: string; onAgree: () => void; onCancel: () => void }) {
   return (
-    <div className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/90 backdrop-blur-xl ring-1 ring-white/10 shadow-2xl p-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
+    <div className="pointer-events-auto w-full sm:w-[380px] ml-auto rounded-2xl bg-popover/90 backdrop-blur-xl ring-1 ring-ink/10 shadow-2xl p-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
       <div className="flex items-center gap-2 text-sm font-display mb-2">
         <Circle className="w-3.5 h-3.5 fill-red-500 text-red-500" /> Before you record
       </div>
@@ -70,7 +70,7 @@ export function RecordingConsent({ station, onAgree, onCancel }: { station: stri
         </p>
       </div>
       <div className="flex justify-end gap-2 mt-3">
-        <button onClick={onCancel} className="tap px-3 py-1.5 rounded-full text-xs text-muted-foreground hover:text-foreground hover:bg-white/10">
+        <button onClick={onCancel} className="tap px-3 py-1.5 rounded-full text-xs text-muted-foreground hover:text-foreground hover:bg-ink/10">
           Cancel
         </button>
         <button onClick={onAgree} className="tap px-3 py-1.5 rounded-full text-xs bg-red-500/25 text-red-100 ring-1 ring-red-400/50 hover:bg-red-500/35" title={`Record ${station}`}>

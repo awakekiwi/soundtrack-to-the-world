@@ -76,7 +76,7 @@ export default function LoadingQuote({ loading, onGone }: { loading: boolean; /*
   if (!shown) return null;
   return (
     <div
-      className={`pointer-events-none absolute inset-0 z-[5] flex items-center justify-center px-8 transition-opacity duration-700 ${
+      className={`on-globe pointer-events-none absolute inset-0 z-[5] flex items-center justify-center px-8 transition-opacity duration-700 ${
         visible ? "opacity-100" : "opacity-0"
       }`}
       aria-live="polite"

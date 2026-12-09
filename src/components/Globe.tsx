@@ -656,7 +656,7 @@ function StationLabel({ station }: { station: Station }) {
         <div style={{ transform: "translate(-50%, calc(-100% - 18px))" }}>
           <div
             key={station.id}
-            className="animate-in fade-in zoom-in-95 duration-150 bg-popover/75 backdrop-blur-sm text-popover-foreground px-3 py-2 rounded-lg shadow-xl border border-white/10 w-max max-w-[230px]"
+            className="animate-in fade-in zoom-in-95 duration-150 bg-popover/75 backdrop-blur-sm text-popover-foreground px-3 py-2 rounded-lg shadow-xl border border-ink/10 w-max max-w-[230px]"
           >
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full shrink-0" style={{ background: fam.color, boxShadow: `0 0 8px ${fam.color}` }} />

@@ -77,7 +77,7 @@ function ShareButton({ station, round }: { station: Station; round?: boolean }) 
           setTimeout(() => setCopied(false), 1800);
         }
       }}
-      className={`tap shrink-0 transition active:scale-90 ${round ? "p-2 rounded-full ring-1 ring-white/10" : ""} ${
+      className={`tap shrink-0 transition active:scale-90 ${round ? "p-2 rounded-full ring-1 ring-ink/10" : ""} ${
         copied ? "text-emerald-300" : round ? "text-foreground/80" : "text-muted-foreground hover:text-foreground"
       }`}
       title={copied ? "Link copied" : "Share this station"}
@@ -106,7 +106,7 @@ export default function PlayerBar(p: Props) {
   const night = s ? isNightAt(s.lat, s.lon) : false;
   // Generous tap targets (44px+), still quiet to look at
   const iconBtn =
-    "p-2.5 rounded-full text-foreground/85 hover:text-foreground hover:bg-white/10 active:scale-95 active:bg-white/15 transition disabled:opacity-35 disabled:pointer-events-none";
+    "p-2.5 rounded-full text-foreground/85 hover:text-foreground hover:bg-ink/10 active:scale-95 active:bg-ink/15 transition disabled:opacity-35 disabled:pointer-events-none";
 
   // Station name, above the song. On bigger screens its star, share and
   // website buttons sit beside it; on phones they move (star onto the logo,
@@ -149,9 +149,9 @@ export default function PlayerBar(p: Props) {
   );
 
   return (
-    <div className="pointer-events-auto w-full max-w-5xl mx-auto rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-white/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden">
+    <div className="pointer-events-auto w-full max-w-5xl mx-auto rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-ink/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden">
       {/* Drift countdown: a hairline that fills until the next hop */}
-      <div className="h-[2px] bg-white/5">
+      <div className="h-[2px] bg-ink/5">
         {p.drift && (
           <div className="h-full transition-[width] duration-1000 ease-linear" style={{ width: `${p.driftProgress * 100}%`, background: color }} />
         )}
@@ -162,7 +162,7 @@ export default function PlayerBar(p: Props) {
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="relative shrink-0">
           <div
-            className="w-11 h-11 shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-white/5 ring-1"
+            className="w-11 h-11 shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-ink/5 ring-1"
             style={{ boxShadow: playing ? `0 0 18px -4px ${color}` : undefined, borderColor: color, ["--tw-ring-color" as string]: `${color}55` }}
           >
             {p.track?.art || s?.favicon ? (
@@ -181,7 +181,7 @@ export default function PlayerBar(p: Props) {
           {s && (
             <button
               onClick={p.onToggleFav}
-              className={`tap md:hidden absolute -top-1.5 -right-1.5 w-[22px] h-[22px] grid place-items-center rounded-full bg-popover ring-1 ring-white/15 shadow transition active:scale-90 ${
+              className={`tap md:hidden absolute -top-1.5 -right-1.5 w-[22px] h-[22px] grid place-items-center rounded-full bg-popover ring-1 ring-ink/15 shadow transition active:scale-90 ${
                 p.isFav ? "text-amber-300" : "text-muted-foreground"
               }`}
               aria-label={p.isFav ? "Remove from favourites" : "Add to favourites"}
@@ -260,7 +260,7 @@ export default function PlayerBar(p: Props) {
         </div>
 
         {/* Drift + sound */}
-        <div className="hidden md:flex items-center gap-1 shrink-0 pl-1 border-l border-white/10">
+        <div className="hidden md:flex items-center gap-1 shrink-0 pl-1 border-l border-ink/10">
           <RecordButton {...p} />
           <TracksButton {...p} compact />
           <TimersButton {...p} />
@@ -268,7 +268,7 @@ export default function PlayerBar(p: Props) {
           <button
             onClick={() => p.setDrift(!p.drift)}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs transition ${
-              p.drift ? "bg-primary/20 text-primary ring-1 ring-primary/50" : "hover:bg-white/10 text-muted-foreground hover:text-foreground"
+              p.drift ? "bg-primary/20 text-primary ring-1 ring-primary/50" : "hover:bg-ink/10 text-muted-foreground hover:text-foreground"
             }`}
             title="Drift: wander on its own to a new station every few minutes"
           >
@@ -292,7 +292,7 @@ export default function PlayerBar(p: Props) {
           <button
             onClick={() => p.setStaticOn(!p.staticOn)}
             className={`px-2 py-1.5 rounded-full text-[11px] tracking-wide transition ${
-              p.staticOn ? "text-foreground/80 hover:bg-white/10" : "text-muted-foreground/50 line-through hover:bg-white/10"
+              p.staticOn ? "text-foreground/80 hover:bg-ink/10" : "text-muted-foreground/50 line-through hover:bg-ink/10"
             }`}
             title="Dial static between stations"
           >
@@ -318,11 +318,11 @@ export default function PlayerBar(p: Props) {
       </div>
 
       {/* Phones: drift gets its own slim row */}
-      <div className="md:hidden flex items-center justify-between gap-1 px-2.5 pb-2.5 text-xs border-t border-white/5 pt-2">
+      <div className="md:hidden flex items-center justify-between gap-1 px-2.5 pb-2.5 text-xs border-t border-ink/5 pt-2">
         <button
           onClick={() => p.setDrift(!p.drift)}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full ring-1 whitespace-nowrap transition active:scale-95 ${
-            p.drift ? "bg-primary/20 text-primary ring-primary/50" : "ring-white/10 text-foreground/80"
+            p.drift ? "bg-primary/20 text-primary ring-primary/50" : "ring-ink/10 text-foreground/80"
           }`}
         >
           <Waves className="w-3.5 h-3.5" /> Drift
@@ -360,7 +360,7 @@ function TimersButton(p: Props) {
     <button
       onClick={p.onToggleTimers}
       className={`tap relative flex items-center gap-1 rounded-full text-xs ring-1 transition active:scale-95 ${busy ? "px-2.5 py-2" : "p-2"} ${
-        p.timersOpen || busy ? "bg-primary/20 text-primary ring-primary/50" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
+        p.timersOpen || busy ? "bg-primary/20 text-primary ring-primary/50" : "ring-ink/10 text-foreground/80 hover:text-foreground hover:bg-ink/10"
       }`}
       title={busy ? `Sleep timer: ${p.sleepMinutes} min left` : "Sleep timer and wake-up alarm"}
       aria-label="Sleep timer and alarm"
@@ -378,7 +378,7 @@ function VisualiserButton(p: Props & { compact?: boolean }) {
     <button
       onClick={() => p.setVisualiser(!on)}
       className={`tap flex items-center gap-1.5 rounded-full text-xs ring-1 transition active:scale-95 ${p.compact ? "p-2" : "px-3 py-1.5"} ${
-        on ? "bg-primary/20 text-primary ring-primary/50" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
+        on ? "bg-primary/20 text-primary ring-primary/50" : "ring-ink/10 text-foreground/80 hover:text-foreground hover:bg-ink/10"
       }`}
       title={on ? "Visualiser on: sound ripples across the earth (V)" : "Visualiser: let the sound ripple across the earth (V)"}
       aria-label="Visualiser"
@@ -397,7 +397,7 @@ function RecordButton(p: Props & { compact?: boolean }) {
       onClick={p.onRecord}
       disabled={!p.station && !on}
       className={`flex items-center gap-1.5 ${p.compact && !on ? "p-2.5" : "px-3 py-1.5"} rounded-full text-xs ring-1 transition active:scale-95 disabled:opacity-35 ${
-        on ? "bg-red-500/20 text-red-200 ring-red-400/60 animate-pulse" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
+        on ? "bg-red-500/20 text-red-200 ring-red-400/60 animate-pulse" : "ring-ink/10 text-foreground/80 hover:text-foreground hover:bg-ink/10"
       }`}
       title={on ? "Stop and save the recording" : "Record this station"}
       aria-label={on ? "Stop recording" : "Record"}
@@ -413,7 +413,7 @@ function TracksButton(p: Props & { compact?: boolean }) {
     <button
       onClick={p.onToggleTracks}
       className={`relative flex items-center gap-1.5 ${p.compact ? "p-2" : "px-3 py-1.5"} rounded-full text-xs ring-1 transition active:scale-95 ${
-        p.tracksOpen ? "bg-white/15 text-foreground ring-white/30" : "ring-white/10 text-foreground/80 hover:text-foreground hover:bg-white/10"
+        p.tracksOpen ? "bg-ink/15 text-foreground ring-ink/30" : "ring-ink/10 text-foreground/80 hover:text-foreground hover:bg-ink/10"
       }`}
       title="Tracks heard"
       aria-label="Tracks heard"

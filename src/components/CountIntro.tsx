@@ -114,7 +114,7 @@ export default function CountIntro({
     <div
       ref={el}
       aria-hidden
-      className="fixed z-[45] pointer-events-none origin-top-left whitespace-nowrap text-[12px] text-foreground/90 flex items-center gap-1.5 animate-in fade-in duration-300 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+      className="on-globe fixed z-[45] pointer-events-none origin-top-left whitespace-nowrap text-[12px] text-foreground/90 flex items-center gap-1.5 animate-in fade-in duration-300 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
       style={centred}
     >
       <OnAirLamp lit={phase === "fly"} />

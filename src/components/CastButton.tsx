@@ -9,7 +9,7 @@ export function CastButton({ state, device, onStart, onStop }: { state: CastStat
     <button
       onClick={on ? onStop : onStart}
       className={`tap w-10 h-10 grid place-items-center rounded-full backdrop-blur-xl ring-1 shadow-lg transition active:scale-95 ${
-        on ? "bg-primary/25 text-primary ring-primary/50" : "bg-popover/70 ring-white/10 text-foreground/80 hover:text-foreground"
+        on ? "bg-primary/25 text-primary ring-primary/50" : "bg-popover/70 ring-ink/10 text-foreground/80 hover:text-foreground"
       } ${state === "connecting" ? "animate-pulse" : ""}`}
       title={on ? `Casting to ${device ?? "your speaker"}. Tap to stop` : "Play on a speaker or TV"}
       aria-label={on ? "Stop casting" : "Cast to a speaker or TV"}
@@ -28,7 +28,7 @@ export function CastPill({ device, station, onStop }: { device?: string; station
         {station ? `${station} on ` : "Connected to "}
         <strong className="font-medium">{device ?? "your speaker"}</strong>
       </span>
-      <button onClick={onStop} className="tap p-1 rounded-full hover:bg-white/10 text-muted-foreground shrink-0" aria-label="Stop casting" title="Stop casting">
+      <button onClick={onStop} className="tap p-1 rounded-full hover:bg-ink/10 text-muted-foreground shrink-0" aria-label="Stop casting" title="Stop casting">
         <X className="w-3.5 h-3.5" />
       </button>
     </div>
@@ -41,7 +41,7 @@ export function FriendsButton({ open, listening, onClick }: { open: boolean; lis
     <button
       onClick={onClick}
       className={`tap relative w-10 h-10 grid place-items-center rounded-full backdrop-blur-xl ring-1 shadow-lg transition active:scale-95 ${
-        open ? "bg-primary/25 text-primary ring-primary/50" : "bg-popover/70 ring-white/10 text-foreground/80 hover:text-foreground"
+        open ? "bg-primary/25 text-primary ring-primary/50" : "bg-popover/70 ring-ink/10 text-foreground/80 hover:text-foreground"
       }`}
       title={listening ? `${listening} friend${listening === 1 ? "" : "s"} listening now` : "Friends"}
       aria-label="Friends"

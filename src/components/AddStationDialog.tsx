@@ -13,7 +13,7 @@ interface Props {
   onClose: () => void;
 }
 
-const field = "w-full bg-white/5 ring-1 ring-white/10 focus:ring-white/30 rounded-lg px-3 py-2 text-sm outline-none placeholder:text-muted-foreground/60";
+const field = "w-full bg-ink/5 ring-1 ring-ink/10 focus:ring-ink/30 rounded-lg px-3 py-2 text-sm outline-none placeholder:text-muted-foreground/60";
 
 export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onPlay, onClose }: Props) {
   const [url, setUrl] = useState("");
@@ -111,12 +111,12 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/50 backdrop-blur-[2px] animate-in fade-in" onClick={onClose}>
       <div
-        className="w-full max-w-md max-h-[92vh] overflow-y-auto scroll-thin rounded-2xl bg-popover/95 ring-1 ring-white/10 shadow-2xl animate-in zoom-in-95 duration-200"
+        className="w-full max-w-md max-h-[92vh] overflow-y-auto scroll-thin rounded-2xl bg-popover/95 ring-1 ring-ink/10 shadow-2xl animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
           <h2 className="font-display italic text-xl">Add a station</h2>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/10 text-muted-foreground" aria-label="Close">
+          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-ink/10 text-muted-foreground" aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -140,7 +140,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
               <button
                 onClick={runCheck}
                 disabled={!linkOk || check.busy}
-                className="shrink-0 px-3 rounded-lg ring-1 ring-white/10 hover:ring-white/30 text-sm disabled:opacity-40"
+                className="shrink-0 px-3 rounded-lg ring-1 ring-ink/10 hover:ring-ink/30 text-sm disabled:opacity-40"
               >
                 {check.busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Check"}
               </button>
@@ -166,7 +166,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
           <div className="space-y-1.5">
             <label className="text-[12px] text-muted-foreground">Where it broadcasts from</label>
             {place ? (
-              <div className="flex items-center gap-2 rounded-lg bg-white/5 ring-1 ring-emerald-300/30 px-3 py-2 text-sm">
+              <div className="flex items-center gap-2 rounded-lg bg-ink/5 ring-1 ring-emerald-300/30 px-3 py-2 text-sm">
                 <MapPin className="w-4 h-4 text-emerald-300 shrink-0" />
                 <span className="truncate">{[place.state, place.country].filter(Boolean).join(", ") || place.label}</span>
                 <button onClick={() => setPlace(null)} className="ml-auto text-[12px] text-muted-foreground hover:text-foreground">
@@ -186,7 +186,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
                   <button
                     onClick={searchPlace}
                     disabled={!placeQ.trim() || placeBusy}
-                    className="shrink-0 px-3 rounded-lg ring-1 ring-white/10 hover:ring-white/30 disabled:opacity-40"
+                    className="shrink-0 px-3 rounded-lg ring-1 ring-ink/10 hover:ring-ink/30 disabled:opacity-40"
                     aria-label="Find place"
                   >
                     {placeBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
@@ -194,7 +194,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
                 </div>
                 {placeErr && <p className="text-[12px] text-amber-300">{placeErr}</p>}
                 {places && places.length > 0 && (
-                  <div className="rounded-lg ring-1 ring-white/10 overflow-hidden">
+                  <div className="rounded-lg ring-1 ring-ink/10 overflow-hidden">
                     {places.map((h, i) => (
                       <button
                         key={i}
@@ -202,7 +202,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
                           setPlace(h);
                           setPlaces(null);
                         }}
-                        className="w-full text-left px-3 py-2 text-[12px] hover:bg-white/5 border-b border-white/5 last:border-0"
+                        className="w-full text-left px-3 py-2 text-[12px] hover:bg-ink/5 border-b border-ink/5 last:border-0"
                       >
                         {h.label}
                       </button>
@@ -222,7 +222,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
                   key={f.id}
                   onClick={() => setFamily(f.id)}
                   className={`flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full text-[12px] ring-1 transition ${
-                    family === f.id ? "bg-white/15 ring-white/30" : "ring-white/10 text-muted-foreground hover:text-foreground"
+                    family === f.id ? "bg-ink/15 ring-ink/30" : "ring-ink/10 text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full" style={{ background: f.color }} />
@@ -252,7 +252,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
 
           {/* Your stations */}
           {mine.length > 0 && (
-            <div className="pt-2 border-t border-white/10">
+            <div className="pt-2 border-t border-ink/10">
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Stations you've added</div>
               {mine.map((s) => (
                 <div key={s.id} className="py-1.5">
@@ -267,7 +267,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
                   <button
                     onClick={() => share(s)}
                     disabled={busyId === s.id || !!s.sharedAt}
-                    className="p-1.5 rounded-full hover:bg-white/10 text-muted-foreground hover:text-foreground disabled:opacity-40"
+                    className="p-1.5 rounded-full hover:bg-ink/10 text-muted-foreground hover:text-foreground disabled:opacity-40"
                     title={s.sharedAt ? "Already shared" : "Share with everyone (Radio Browser)"}
                     aria-label={`Share ${s.name}`}
                   >
@@ -275,7 +275,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
                   </button>
                   <button
                     onClick={() => copy(s)}
-                    className="p-1.5 rounded-full hover:bg-white/10 text-muted-foreground hover:text-foreground"
+                    className="p-1.5 rounded-full hover:bg-ink/10 text-muted-foreground hover:text-foreground"
                     title="Copy its details (to make it a built-in station)"
                     aria-label={`Copy ${s.name}`}
                   >
@@ -283,7 +283,7 @@ export default function AddStationDialog({ mine, onSave, onUpdate, onRemove, onP
                   </button>
                   <button
                     onClick={() => onRemove(s.id)}
-                    className="p-1.5 rounded-full hover:bg-white/10 text-muted-foreground hover:text-red-300"
+                    className="p-1.5 rounded-full hover:bg-ink/10 text-muted-foreground hover:text-red-300"
                     aria-label={`Remove ${s.name}`}
                     title="Remove"
                   >

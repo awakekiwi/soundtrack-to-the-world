@@ -31,6 +31,7 @@ import LoadingQuote from "@/components/LoadingQuote";
 import { useLoved } from "@/lib/useLoved";
 import { useSleep } from "@/lib/useSleep";
 import { useAlarm } from "@/lib/useAlarm";
+import { useTheme } from "@/lib/useTheme";
 import { IS_NATIVE, SITE, dataUrl } from "@/lib/native";
 import { MediaSession } from "@capgo/capacitor-media-session";
 import TimersPanel from "@/components/TimersPanel";
@@ -55,6 +56,7 @@ const Globe = lazy(() => import("@/components/Globe"));
 const random = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 export default function App() {
+  const theme = useTheme();
   const [loaded, setLoaded] = useState<Station[]>([]);
   const favorites = useFavorites();
   const myStations = useMyStations();
@@ -712,7 +714,7 @@ export default function App() {
         : null;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-background">
+    <div className="relative h-full w-full overflow-hidden bg-[#070914]">
       <div className="absolute inset-0" onPointerDown={() => setGlobeTouch((n) => n + 1)}>
         <Suspense fallback={null}>
           <Globe
@@ -770,7 +772,7 @@ export default function App() {
       >
         {/* On phones the title takes two lines, leaving the top-right corner
             to the cast, friends and account buttons */}
-        <header className={`px-1 sm:pr-1 ${account.enabled ? "pr-[9.5rem]" : "pr-14"}`}>
+        <header className={`on-globe px-1 sm:pr-1 ${account.enabled ? "pr-[9.5rem]" : "pr-14"}`}>
           <h1 className="font-display italic text-[26px] sm:text-3xl leading-[0.95] sm:leading-none tracking-tight text-foreground drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
             Soundtrack <br className="sm:hidden" />
             <span className="not-italic text-primary">to the</span> World
@@ -886,7 +888,7 @@ export default function App() {
             />
           )}
           {radio.slow && radio.status === "tuning" && (
-            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-white/15 shadow-xl text-xs animate-in fade-in">
+            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-ink/15 shadow-xl text-xs animate-in fade-in">
               <span>Slow connection, still trying…</span>
               <button onClick={() => onNext()} className="text-primary hover:underline underline-offset-2">
                 Try next
@@ -894,7 +896,7 @@ export default function App() {
             </div>
           )}
           {(radio.slowLink || netHint) && !dataSaver && (
-            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-white/15 shadow-xl text-xs animate-in fade-in">
+            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-ink/15 shadow-xl text-xs animate-in fade-in">
               <span>Your connection seems slow.</span>
               <button
                 onClick={() => {
@@ -919,7 +921,7 @@ export default function App() {
             </div>
           )}
           {radio.ducked && (
-            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-white/15 shadow-xl text-xs animate-in fade-in">
+            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-ink/15 shadow-xl text-xs animate-in fade-in">
               <span>Ad break: quieted till the music's back</span>
               <button onClick={() => setHearThisBreak(true)} className="text-primary hover:underline underline-offset-2">
                 Listen anyway
@@ -1020,6 +1022,8 @@ export default function App() {
             reduced={quality > 0}
             onRestoreEffects={() => setQuality(0)}
             onPro={() => setProOpen(true)}
+            theme={theme.mode}
+            onTheme={theme.setMode}
             openSignal={signInSignal}
           />
         </div>
@@ -1041,7 +1045,7 @@ export default function App() {
 
       {/* Map credit (the 8K maps' licence asks for one), and the site's small print */}
       <div
-        className={`hidden sm:block absolute z-20 right-3 text-[10px] text-right text-muted-foreground/50 ${account.enabled ? "top-[60px]" : "top-3"}`}
+        className={`on-globe hidden sm:block absolute z-20 right-3 text-[10px] text-right text-muted-foreground/50 ${account.enabled ? "top-[60px]" : "top-3"}`}
         style={{ marginTop: "var(--sat)" }}
       >
         <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer" className="hover:text-muted-foreground">
