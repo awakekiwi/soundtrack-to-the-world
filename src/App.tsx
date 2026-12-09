@@ -768,9 +768,12 @@ export default function App() {
         className="absolute z-30 inset-x-3 bottom-[124px] md:bottom-[96px] flex flex-col gap-3 pointer-events-none"
         style={{ top: "calc(0.75rem + var(--sat))" }}
       >
-        <header className="px-1">
-          <h1 className="font-display italic text-2xl sm:text-3xl leading-none tracking-tight text-foreground drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
-            Soundtrack <span className="not-italic text-primary">to the</span> World
+        {/* On phones the title takes two lines, leaving the top-right corner
+            to the cast, friends and account buttons */}
+        <header className={`px-1 sm:pr-1 ${account.enabled ? "pr-[9.5rem]" : "pr-14"}`}>
+          <h1 className="font-display italic text-[26px] sm:text-3xl leading-[0.95] sm:leading-none tracking-tight text-foreground drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
+            Soundtrack <br className="sm:hidden" />
+            <span className="not-italic text-primary">to the</span> World
           </h1>
           <div className="mt-1 text-[12px] text-muted-foreground flex items-center gap-2 pointer-events-auto">
             {loadState === "loading" && <Loader2 className="w-3 h-3 animate-spin" />}
@@ -778,7 +781,7 @@ export default function App() {
             {loadState === "ready" && (
               <span
                 ref={countRef}
-                className={`flex items-center gap-1.5 transition-opacity duration-300 ${intro === "done" ? "opacity-100" : "opacity-0"}`}
+                className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity duration-300 ${intro === "done" ? "opacity-100" : "opacity-0"}`}
                 title="Stations with a working stream right now"
               >
                 <OnAirLamp />
