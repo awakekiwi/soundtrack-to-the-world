@@ -252,6 +252,23 @@ export default function App() {
       return false;
     }
   });
+  // Visualiser style: ripples in the ground, pulse rings on the beat, or both
+  const [visualStyle, setVisualStyleState] = useState<"ripples" | "pulse" | "both">(() => {
+    try {
+      const v = localStorage.getItem("stw.visualStyle");
+      return v === "pulse" || v === "both" ? v : "ripples";
+    } catch {
+      return "ripples";
+    }
+  });
+  const setVisualStyle = (v: "ripples" | "pulse" | "both") => {
+    setVisualStyleState(v);
+    try {
+      localStorage.setItem("stw.visualStyle", v);
+    } catch {
+      /* fine */
+    }
+  };
   const setVisualiser = (on: boolean) => {
     setVisualiserState(on);
     try {
@@ -733,6 +750,8 @@ export default function App() {
             detailTiles={!dataSaver && quality < 4}
             placeNames={placeNames && quality < 1}
             visualiser={visualiser}
+            visualStyle={visualStyle}
+            getBass={radio.bass}
             onStruggle={quality < 4 ? () => setQuality((q) => Math.min(4, q + 1)) : undefined}
             liveClouds={liveClouds}
             onReady={() => setGlobeReady(true)}
@@ -1019,6 +1038,8 @@ export default function App() {
             onPlaceNames={setPlaceNames}
             visualiser={visualiser}
             onVisualiser={setVisualiser}
+            visualStyle={visualStyle}
+            onVisualStyle={setVisualStyle}
             reduced={quality > 0}
             onRestoreEffects={() => setQuality(0)}
             onPro={() => setProOpen(true)}

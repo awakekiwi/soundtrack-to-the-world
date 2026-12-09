@@ -948,6 +948,94 @@ function SignalSweep({ station, startRef }: { station: Station; startRef: React.
 }
 
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Pulse rings (a visualiser style): every beat of the music sends one of the
+// signal-sweep rings out from the station across the whole planet. The beat
+// is found from the bass: a kick louder than the last moment's average.
+// ---------------------------------------------------------------------------
+
+const PULSE_RINGS = 10;
+const PULSE_MS = 3200; // station to the far side of the world
+
+const pulseFragment = `
+  uniform vec3 uSrc;
+  uniform vec3 uColor;
+  uniform float uAge[${PULSE_RINGS}];   // seconds since each ring left (< 0: none)
+  uniform float uPower[${PULSE_RINGS}]; // how hard that beat hit
+  varying vec3 vDir;
+  void main() {
+    float ang = acos(clamp(dot(vDir, uSrc), -1.0, 1.0));
+    float a = 0.0;
+    for (int i = 0; i < ${PULSE_RINGS}; i++) {
+      float t = uAge[i] / ${(PULSE_MS / 1000).toFixed(2)};
+      if (t < 0.0 || t > 1.0) continue;
+      // Quick off the mark, easing as it rolls round the world
+      float front = (1.0 - pow(1.0 - t, 1.6)) * 3.14159265;
+      float w = 0.03 + 0.07 * t;
+      float band = exp(-pow((ang - front) / w, 2.0));
+      // Brightest as it leaves, fading as it spreads, and gone at the far side
+      a += band * uPower[i] * (1.0 - t) * (1.0 - t) * 0.9;
+    }
+    a = min(a, 1.0);
+    gl_FragColor = vec4(uColor * a, a);
+  }
+`;
+
+function PulseRings({ station, getBass }: { station: Station; getBass: () => number }) {
+  const uniforms = useMemo(
+    () => ({
+      uSrc: { value: new THREE.Vector3() },
+      uColor: { value: new THREE.Color() },
+      uAge: { value: new Array(PULSE_RINGS).fill(-1) },
+      uPower: { value: new Array(PULSE_RINGS).fill(0) },
+    }),
+    []
+  );
+  const rings = useRef<{ at: number; power: number }[]>([]);
+  const avg = useRef(0);
+  const last = useRef(0);
+  useEffect(() => {
+    uniforms.uSrc.value.copy(latLongToVector3(station.lat, station.lon, 1).normalize());
+    uniforms.uColor.value.set(FAMILY_BY_ID[station.family].color);
+    rings.current = [];
+  }, [station, uniforms]);
+  useFrame(() => {
+    const now = performance.now();
+    const e = getBass();
+    if (e >= 0) {
+      // A beat: clearly above the recent average, and not too soon after the last
+      const a = avg.current;
+      if (e > 0.2 && e > a * 1.3 + 0.04 && now - last.current > 260) {
+        last.current = now;
+        const power = Math.min(1, 0.45 + (e - a) * 2.2);
+        rings.current.push({ at: now, power });
+        if (rings.current.length > PULSE_RINGS) rings.current.shift();
+      }
+      avg.current = a + (e - a) * 0.06;
+    }
+    rings.current = rings.current.filter((r) => now - r.at < PULSE_MS);
+    for (let i = 0; i < PULSE_RINGS; i++) {
+      const r = rings.current[i];
+      uniforms.uAge.value[i] = r ? (now - r.at) / 1000 : -1;
+      uniforms.uPower.value[i] = r ? r.power : 0;
+    }
+  });
+  return (
+    <mesh renderOrder={4}>
+      <sphereGeometry args={[EARTH_R * 1.0045, 128, 96]} />
+      <shaderMaterial
+        vertexShader={sweepVertex}
+        fragmentShader={pulseFragment}
+        uniforms={uniforms}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </mesh>
+  );
+}
+
 /**
  * Where a flight ends: about the view from a plane, a region rather than
  * streets. A bit higher on narrow phone screens so the surroundings fit.
@@ -1191,6 +1279,9 @@ export interface GlobeProps {
   onJoinFriend?: (id: string) => void;
   /** performance.now() when the "switching on" wave over the dots began */
   waveAt?: number;
+  /** Visualiser style: ripples in the ground, pulse rings on the beat, or both */
+  visualStyle?: "ripples" | "pulse" | "both";
+  getBass?: () => number;
   stations: Station[];
   matchMask: Uint8Array;
   filtering: boolean;
@@ -1224,7 +1315,7 @@ export interface GlobeProps {
   visualiser?: boolean;
 }
 
-function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle, visualiser = false, waveAt = 0, friends = [], onJoinFriend }: GlobeProps) {
+function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTarget, drifting, onSelect, getLevel, preferQuiet = false, peekKey = 0, clouds = true, cloudDive = true, detailTiles = true, liveClouds, onReady, placeNames = true, onStruggle, visualiser = false, waveAt = 0, friends = [], onJoinFriend, visualStyle = "ripples", getBass }: GlobeProps) {
   // Even-density thinning: once for everyone, and again among the matches
   // when a search or filter is on
   const rank = preferQuiet ? rankQuiet : rankPopular;
@@ -1270,7 +1361,7 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
         <Earth
           detail={detailTiles}
           onReady={onReady}
-          ripples={visualiser && current ? { station: current, playing, getLevel } : null}
+          ripples={visualiser && visualStyle !== "pulse" && current ? { station: current, playing, getLevel } : null}
         />
       </Suspense>
       {clouds && (
@@ -1285,6 +1376,7 @@ function Globe({ stations, matchMask, filtering, favIds, current, playing, flyTa
       <Picker stations={stations} matchMask={matchMask} levels={levels} onHover={setHover} onSelect={onSelect} />
       <CameraRig flyTarget={flyTarget} drifting={drifting} glideTo={playing && current ? current : null} sweepRef={sweepStart} />
       {current && playing && <SignalSweep station={current} startRef={sweepStart} />}
+      {visualiser && visualStyle !== "ripples" && current && playing && getBass && <PulseRings station={current} getBass={getBass} />}
       {friends.map((f) => (
         <FriendMarker key={f.id} f={f} onJoin={onJoinFriend} />
       ))}

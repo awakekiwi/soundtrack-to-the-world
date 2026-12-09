@@ -102,7 +102,8 @@ class LevelMeter {
   private analyser: AnalyserNode | null = null;
   private src: MediaStreamAudioSourceNode | null = null;
   private sink: GainNode | null = null;
-  private buf = new Uint8Array(256);
+  private buf = new Uint8Array(1024);
+  private freq = new Uint8Array(512);
   private level = 0;
   private lastSound = 0;
 
@@ -116,7 +117,8 @@ class LevelMeter {
         try {
           this.src = ctx.createMediaStreamSource(stream);
           this.analyser = ctx.createAnalyser();
-          this.analyser.fftSize = 256;
+          // 1024 gives ~47 Hz per band: fine enough to hear the kick drum
+          this.analyser.fftSize = 1024;
           this.analyser.smoothingTimeConstant = 0;
           // A silent output keeps the analyser running in every browser
           this.sink = ctx.createGain();
@@ -143,6 +145,15 @@ class LevelMeter {
     }
     this.src = this.analyser = this.sink = null;
     this.level = 0;
+  }
+
+  /** Bass energy right now (0–1, unsmoothed), for finding the beat; -1 when unreadable */
+  bass(): number {
+    if (!this.analyser) return -1;
+    if (performance.now() - this.lastSound > 3000) return -1;
+    this.analyser.getByteFrequencyData(this.freq);
+    // Roughly 45–190 Hz: kick drums and bass lines
+    return (this.freq[1] + this.freq[2] + this.freq[3] + this.freq[4]) / (4 * 255);
   }
 
   /** 0–1 when the audio can be measured, -1 when it can't */
@@ -586,6 +597,7 @@ export function useRadio({
 
   /** How loud it is right now (0–1), or -1 if this station can't be measured */
   const level = useCallback(() => meter.current.read(), []);
+  const bass = useCallback(() => meter.current.bass(), []);
 
-  return { station, status, volume, setVolume, slow, slowLink, dismissSlowLink: () => setSlowLink(false), ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level };
+  return { station, status, volume, setVolume, slow, slowLink, dismissSlowLink: () => setSlowLink(false), ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level, bass };
 }

@@ -25,6 +25,8 @@ interface Props {
   onPlaceNames: (on: boolean) => void;
   visualiser: boolean;
   onVisualiser: (on: boolean) => void;
+  visualStyle: "ripples" | "pulse" | "both";
+  onVisualStyle: (v: "ripples" | "pulse" | "both") => void;
   /** Some effects were switched off because this device was struggling */
   reduced: boolean;
   onRestoreEffects: () => void;
@@ -245,6 +247,27 @@ export default function AccountMenu(p: Props) {
               title="Visualiser"
               note="The music ripples out across the earth from the station playing. Shortcut: V"
             />
+            {p.visualiser && (
+              <div className="mt-2 ml-7 inline-flex rounded-full ring-1 ring-ink/15 p-0.5 text-[12px]" role="radiogroup" aria-label="Visualiser style">
+                {(
+                  [
+                    ["ripples", "Ripples"],
+                    ["pulse", "Pulse rings"],
+                    ["both", "Both"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    key={v}
+                    role="radio"
+                    aria-checked={p.visualStyle === v}
+                    onClick={() => p.onVisualStyle(v)}
+                    className={`px-3 py-1 rounded-full transition ${p.visualStyle === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="mt-3 flex items-start gap-3">
             <Contrast className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
