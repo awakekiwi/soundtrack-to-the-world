@@ -138,12 +138,17 @@ export function useNowPlaying(station: Station | null, playing: boolean, opts: {
     if (!PROXY_URL || !station || !playing || station.hls || silent.current.has(station.id)) return;
     let cancelled = false;
     let misses = 0;
+    // Checks in a row with a title that isn't "Artist - Song" (the station's
+    // name, a slogan, a show name): after two, offer another way to find out
+    let songless = 0;
     const check = async () => {
       try {
         const res = await fetch(`${PROXY_URL}/meta?url=${encodeURIComponent(station.url)}`);
         const data = (await res.json()) as Partial<Track> & { error?: string };
         if (cancelled) return;
         if (!res.ok || !data.title) {
+          // Nothing at all: say so straight away (and stop asking after two)
+          setNoTitles(true);
           if (++misses >= 2) {
             silent.current.add(station.id);
             setNoTitles(true);
@@ -156,7 +161,10 @@ export function useNowPlaying(station: Station | null, playing: boolean, opts: {
         // Data saver: no album art downloads
         if (saverRef.current) delete t.art;
         setTrack(t);
-        setNoTitles(false);
+        if (looksLikeSong(t.title, station) && t.artist && t.song) {
+          songless = 0;
+          setNoTitles(false);
+        } else if (++songless >= 2) setNoTitles(true);
         // "Spot Block Start" → ads on; "Spot Block End" or a song → ads over
         if (isAdMarker(t.title)) setAdBreak(!/\b(end|ends|ended|over|finish(ed)?)\b/i.test(t.title));
         else if (looksLikeSong(t.title, station)) setAdBreak(false);

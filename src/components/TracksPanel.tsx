@@ -227,7 +227,7 @@ export default function TracksPanel({
               <div className="mx-2.5 mt-2.5 mb-1 rounded-xl bg-ink/[0.04] ring-1 ring-ink/10 px-3 py-2.5 flex items-center gap-3">
                 <AudioLines className="w-4 h-4 text-muted-foreground shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] leading-snug line-clamp-2 break-words">{quietStation} doesn't share song names</div>
+                  <div className="text-[13px] leading-snug line-clamp-2 break-words">{quietStation} isn't sharing song names</div>
                   <div className="text-[11.5px] text-muted-foreground leading-snug">
                     {canAskShazam ? "Shazam can listen in. Keep the sound on the speaker." : "So songs from here won't appear in this list."}
                   </div>
