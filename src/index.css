@@ -94,3 +94,12 @@
 :root.light .text-emerald-300, :root.light .text-emerald-400 { color: #047857; }
 :root.light .text-red-100, :root.light .text-red-200, :root.light .text-red-300,
 :root.light .text-rose-200, :root.light .text-rose-300, :root.light .text-rose-400 { color: #b91c1c; }
+
+/* Party reactions: drift up, sway a little, and fade */
+@keyframes reaction-float {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  12% { transform: translateY(-30px) scale(1.1); opacity: 1; }
+  50% { transform: translateY(-160px) translateX(8px) scale(1); opacity: 1; }
+  100% { transform: translateY(-340px) translateX(-6px) scale(0.9); opacity: 0; }
+}
+.reaction-float { animation: reaction-float 3.1s ease-out forwards; }

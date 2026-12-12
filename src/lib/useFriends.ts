@@ -88,10 +88,23 @@ export function useFriends({
   const [ready, setReady] = useState(false);
   const signedIn = !!client && !!user;
 
+  // "Sam just tuned in": a friend who wasn't listening at the last look
+  // (not on the very first look, or everyone would "just" tune in)
+  const [tunedIn, setTunedIn] = useState<Friend | null>(null);
+  const seen = useRef<Map<string, string | null> | null>(null);
   const load = useCallback(async () => {
     if (!client) return;
     const { data, error } = await client.rpc("my_friends");
-    if (!error && Array.isArray(data)) setFriends(data as FriendRow[]);
+    if (error || !Array.isArray(data)) return;
+    const rows = data as FriendRow[];
+    const before = seen.current;
+    const now = new Map(rows.map((r) => [r.user_id, r.station?.id ?? null]));
+    if (before) {
+      const fresh = rows.find((r) => r.station && !before.get(r.user_id));
+      if (fresh?.station) setTunedIn({ id: fresh.user_id, name: fresh.display_name, station: fresh.station });
+    }
+    seen.current = now;
+    setFriends(rows);
   }, [client]);
 
   // Signed in: make sure there's a profile, then accept any waiting invite
@@ -239,6 +252,8 @@ export function useFriends({
     friends: list,
     listening,
     notice,
+    tunedIn,
+    clearTunedIn: () => setTunedIn(null),
     clearNotice: () => setNotice(null),
     setShare,
     setName,

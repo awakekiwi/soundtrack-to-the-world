@@ -89,7 +89,7 @@ function writeLog(log: HeardTrack[]) {
 
 /** Titles stations send for ads, idents and other in-between bits rather than songs */
 export const AD_MARKER =
-  /\b(spot ?block|spot break|commercial|advert(isement|ising)?s?|ad ?break|ads? block|break (start|end)|station ?id(ent)?|legal ?id|liners?|sweepers?|jingles?$|promos?$|sponsor(ed)?|traffic( and| &) weather|news ?(break|update|headlines)|top of (the )?hour|toth)\b/i;
+  /\b(spot ?block|spot break|commercial|advert(isement|ising)?s?|ad ?break|ads? block|break (start|end)|station ?id(ent)?|legal ?id|liners?|sweepers?|jingles?$|promos?$|sponsor(ed)?|traffic( and| &) weather|news ?(break|update|headlines)|top of (the )?hour|toth|news|interview|talkback|phone-?in|podcast|weather (update|report)|sport(s)? (update|report))\b/i;
 
 /** An ad-break or ident marker, not a song. Only titles that aren't
  *  "Artist - Song" are checked, so "Sting - …" still counts as music. */

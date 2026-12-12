@@ -3,7 +3,7 @@
  * test should try everything). When billing lands this becomes "is this
  * account Pro?", read from the account, and the locks switch on.
  */
-export const PRO_FEATURES = ["cast", "alarm", "record", "visualiser", "export", "smartFavs", "musicOnly"] as const;
+export const PRO_FEATURES = ["cast", "alarm", "record", "visualiser", "export", "smartFavs", "musicOnly", "party", "tunedIn", "radar"] as const;
 export type ProFeature = (typeof PRO_FEATURES)[number];
 
 export function usePro() {

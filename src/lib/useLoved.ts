@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { saveFile } from "./saveFile";
 import type { Track } from "./useNowPlaying";
 
 /** A song you hearted, in the order you've arranged them */
@@ -96,13 +97,9 @@ export function asCsv(list: LovedTrack[]) {
   return ["Artist,Title,Heard on", ...list.map((t) => [q(t.artist), q(t.song ?? t.title), q(t.stationName)].join(","))].join("\n");
 }
 
+/** Website: a download. App: saved into Documents (see saveFile) */
 export function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return saveFile(new Blob([text], { type }), name);
 }
 
 /** Search links for one song on the big music services */

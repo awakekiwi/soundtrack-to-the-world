@@ -1,4 +1,8 @@
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useRadar } from "@/lib/useRadar";
+import { hasPendingParty, useParty } from "@/lib/useParty";
+import { PartyPill, ReactionLayer } from "@/components/PartyPill";
+import { loadTrending } from "@/lib/trending";
 import type { BeatSensitivity } from "@/lib/beat";
 import { Loader2, RotateCw } from "lucide-react";
 import {
@@ -109,27 +113,36 @@ export default function App() {
   }, []);
   useEffect(load, [load]);
 
+  // Trending: fetched the first time it's switched on (then hourly)
+  const [trend, setTrend] = useState<Map<string, number> | undefined>();
+  useEffect(() => {
+    if (!f.trending || trend) return;
+    loadTrending().then(setTrend);
+  }, [f.trending, trend]);
+
   // ---- filtering ---------------------------------------------------------
   const { matchMask, matched } = useMemo(() => {
     const mask = new Uint8Array(stations.length);
     const list: Station[] = [];
     stations.forEach((s, i) => {
-      if (matches(s, f, favorites.ids)) {
+      if (matches(s, f, favorites.ids, trend)) {
         mask[i] = 1;
         list.push(s);
       }
     });
+    // Trending lists the fastest-rising first
+    if (f.trending && trend) list.sort((a, b) => (trend.get(a.id) ?? 1e9) - (trend.get(b.id) ?? 1e9));
     return { matchMask: mask, matched: list };
-  }, [stations, f, favorites.ids]);
+  }, [stations, f, favorites.ids, trend]);
 
   // Family chip counts reflect the other filters (so "Jazz 312" means 312
   // jazz stations in the chosen language, say)
   const familyCounts = useMemo(() => {
     const counts = Object.fromEntries(FAMILIES.map((x) => [x.id, 0])) as Record<FamilyId, number>;
     const others = { ...f, families: [] };
-    for (const s of stations) if (matches(s, others, favorites.ids)) counts[s.family]++;
+    for (const s of stations) if (matches(s, others, favorites.ids, trend)) counts[s.family]++;
     return counts;
-  }, [stations, f, favorites.ids]);
+  }, [stations, f, favorites.ids, trend]);
 
   const languages = useMemo(() => topLanguages(stations), [stations]);
 
@@ -349,7 +362,9 @@ export default function App() {
     const seen = new Set<string>();
     const fixed: Station[] = [];
     for (const s of favorites.favs) {
-      const lead = mergedInto.has(s.id) ? byId.get(mergedInto.get(s.id)!) ?? s : s;
+      const found = mergedInto.has(s.id) ? byId.get(mergedInto.get(s.id)!) : undefined;
+      // Keep your folder and note on the station that stayed
+      const lead = found ? { ...found, folder: s.folder, note: s.note } : s;
       if (seen.has(lead.id)) continue;
       seen.add(lead.id);
       fixed.push(lead);
@@ -397,10 +412,23 @@ export default function App() {
   const nowPlaying = useNowPlaying(radio.station, radio.status === "playing" || cast.on, { watchAds: adSkip !== "off", saver: dataSaver });
   // "Listen anyway" for the break that's on now
   const [hearThisBreak, setHearThisBreak] = useState(false);
+  // Music only (Pro): besides breaks the station flags, listen for talk
+  const listenForTalk = adSkip !== "off" && pro.has("musicOnly") && radio.status === "playing" && !cast.on;
+  const [talking, setTalking] = useState(false);
   useEffect(() => {
-    if (!nowPlaying.adBreak) setHearThisBreak(false);
-  }, [nowPlaying.adBreak]);
-  const quietNow = adSkip === "quiet" && nowPlaying.adBreak && !hearThisBreak && radio.status === "playing";
+    setTalking(false);
+    if (!listenForTalk) return;
+    const t = window.setInterval(() => setTalking(radio.talk() === true), 100);
+    return () => window.clearInterval(t);
+  }, [listenForTalk, radio.station?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const breakOn = nowPlaying.adBreak || talking;
+  const breakWhy = nowPlaying.adBreak ? "Ad break" : "Talk";
+  useEffect(() => {
+    if (!breakOn) setHearThisBreak(false);
+  }, [breakOn]);
+  // Hopping again and again on a run of chatty stations isn't fun: rest between hops
+  const lastHop = useRef(0);
+  const quietNow = adSkip === "quiet" && breakOn && !hearThisBreak && radio.status === "playing";
   useEffect(() => {
     radio.duck(quietNow);
     if (!quietNow) return;
@@ -409,11 +437,20 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [quietNow]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (adSkip !== "hop" || !nowPlaying.adBreak || hearThisBreak || radio.status !== "playing") return;
+    if (adSkip !== "hop" || !breakOn || hearThisBreak || radio.status !== "playing") return;
+    if (Date.now() - lastHop.current < 20000) return;
+    lastHop.current = Date.now();
     const next = pickNear(radio.station);
     if (next) playRef.current(next, { record: false });
-  }, [nowPlaying.adBreak]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [breakOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const loved = useLoved();
+  // Song radar (Pro): artists you love, spotted on your favourite stations
+  const radar = useRadar({ on: pro.has("radar"), favs: favorites.favs, currentId: radio.station?.id, saver: dataSaver });
+  useEffect(() => {
+    if (!radar.hit) return;
+    const t = window.setTimeout(radar.clearHit, 30000);
+    return () => window.clearTimeout(t);
+  }, [radar.hit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Accounts: favourites, added stations and tracks heard on every device
   const account = useAccount();
@@ -704,8 +741,10 @@ export default function App() {
     user: account.user,
     playing: radio.status === "playing" || radio.status === "tuning" ? radio.station : null,
   });
-  const joinFriend = (f: Friend) => {
-    const known = stations.find((s) => s.id === f.station.id);
+  // Tune to a station someone else told us about (a friend, the party host):
+  // the full one from the list if we have it, or what they sent
+  const playShared = (shared: Partial<Station> & { id: string }) => {
+    const known = stations.find((s) => s.id === shared.id);
     const st: Station =
       known ??
       ({
@@ -715,16 +754,41 @@ export default function App() {
         votes: 0,
         family: "eclectic",
         url: "",
-        ...f.station,
+        ...shared,
       } as Station);
     if (!st.url) return;
     playRef.current(st, { user: true });
+  };
+  const joinFriend = (f: Friend) => {
+    playShared(f.station);
     setFriendsOpen(false);
   };
+
+  // Listening parties: hosting is Pro, joining is free
+  const party = useParty({
+    client: account.client,
+    user: account.user,
+    name: friends.profile?.name,
+    current: radio.station,
+    onFollow: (s) => playShared(s as Partial<Station> & { id: string }),
+  });
+  const hostParty = (title: string) => {
+    const link = party.host(title);
+    setFriendsOpen(false);
+    const text = `Join my listening party "${title.trim() || "Listening party"}" on Soundtrack to the World`;
+    if (navigator.share) navigator.share({ title: "Listening party", text, url: link }).catch(() => {});
+    else navigator.clipboard?.writeText(`${text}: ${link}`).catch(() => {});
+  };
+  // "Sam just tuned in" goes away by itself after a while
+  useEffect(() => {
+    if (!friends.tunedIn) return;
+    const t = window.setTimeout(friends.clearTunedIn, 15000);
+    return () => window.clearTimeout(t);
+  }, [friends.tunedIn]); // eslint-disable-line react-hooks/exhaustive-deps
   // Opened a friend's invite link without being signed in: sign in first
   const inviteAsked = useRef(false);
   useEffect(() => {
-    if (inviteAsked.current || !account.enabled || account.user || !hasPendingInvite()) return;
+    if (inviteAsked.current || !account.enabled || account.user || (!hasPendingInvite() && !hasPendingParty())) return;
     inviteAsked.current = true;
     const t = window.setTimeout(() => setSignInSignal((n) => n + 1), 1500);
     return () => window.clearTimeout(t);
@@ -790,6 +854,7 @@ export default function App() {
           />
         </Suspense>
       </div>
+      <ReactionLayer items={party.floating} />
       <LoadingQuote loading={!globeReady || loadState === "loading"} onGone={() => setQuoteGone(true)} />
       {intro === "go" && (
         <CountIntro
@@ -865,6 +930,10 @@ export default function App() {
             canDig={source !== "snapshot"}
             searching={filters !== f}
             collapseKey={globeTouch}
+            trendLoading={!!f.trending && !trend}
+            favMeta={favorites.meta}
+            folders={favorites.folders}
+            onEditFav={pro.has("smartFavs") ? favorites.update : undefined}
             deepSearching={deepSearching}
             deepNote={deepNote}
           />
@@ -878,6 +947,45 @@ export default function App() {
       >
         <div className="w-full max-w-3xl mx-auto flex flex-col items-end gap-2">
           {friends.notice && <Notice text={friends.notice} onClose={friends.clearNotice} />}
+          {party.note && <Notice text={party.note} onClose={party.clearNote} />}
+          {radar.hit && radar.hit.station.id !== radio.station?.id && (
+            <Notice
+              text={`📡 ${radar.hit.artist}${radar.hit.song ? ` · ${radar.hit.song}` : ""} is on ${radar.hit.station.name}`}
+              onClose={radar.clearHit}
+              action={{
+                label: "Tune in",
+                run: () => {
+                  playRef.current(radar.hit!.station, { user: true });
+                  radar.clearHit();
+                },
+              }}
+            />
+          )}
+          {friends.tunedIn && pro.has("tunedIn") && friends.tunedIn.station.id !== radio.station?.id && (
+            <Notice
+              text={`${friends.tunedIn.name} just tuned in to ${friends.tunedIn.station.name}`}
+              onClose={friends.clearTunedIn}
+              action={{
+                label: "Tune in",
+                run: () => {
+                  joinFriend(friends.tunedIn!);
+                  friends.clearTunedIn();
+                },
+              }}
+            />
+          )}
+          {party.party && (
+            <PartyPill
+              title={party.party.title}
+              host={party.party.host}
+              members={party.members}
+              away={!!party.hostStation && party.hostStation.id !== radio.station?.id}
+              onReact={party.react}
+              onShare={party.shareLink}
+              onLeave={party.leave}
+              onRejoin={party.rejoin}
+            />
+          )}
           {friendsOpen && (
             <FriendsPanel
               onClose={() => setFriendsOpen(false)}
@@ -897,6 +1005,7 @@ export default function App() {
               onNewLink={friends.newLink}
               onJoin={joinFriend}
               onRemove={friends.removeFriend}
+              onHostParty={pro.has("party") && !party.party ? hostParty : undefined}
             />
           )}
           {timersOpen && (
@@ -922,6 +1031,8 @@ export default function App() {
               isLoved={loved.isLoved}
               onToggleLove={loved.toggle}
               onMove={loved.move}
+              radar={pro.has("radar") ? radar : undefined}
+              onTune={(s) => playRef.current(s, { user: true })}
             />
           )}
           {radio.slow && radio.status === "tuning" && (
@@ -959,7 +1070,7 @@ export default function App() {
           )}
           {radio.ducked && (
             <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-ink/15 shadow-xl text-xs animate-in fade-in">
-              <span>Ad break: quieted till the music's back</span>
+              <span>{breakWhy}: quieted till the music's back</span>
               <button onClick={() => setHearThisBreak(true)} className="text-primary hover:underline underline-offset-2">
                 Listen anyway
               </button>

@@ -44,5 +44,30 @@ export function useFavorites() {
     setFavs(list);
   }, []);
 
-  return { favs, ids, toggle, replaceAll };
+  /** Smart favourites: put one in a folder, or give it a note */
+  const update = useCallback((id: string, patch: { folder?: string; note?: string }) => {
+    setFavs((prev) => {
+      const next = prev.map((x) => {
+        if (x.id !== id) return x;
+        const y = { ...x, ...patch };
+        if (!y.folder?.trim()) delete y.folder;
+        else y.folder = y.folder.trim().slice(0, 30);
+        if (!y.note?.trim()) delete y.note;
+        else y.note = y.note.trim().slice(0, 140);
+        return y;
+      });
+      write(next);
+      return next;
+    });
+  }, []);
+
+  /** What you've added to each favourite, by station id */
+  const meta = useMemo(() => {
+    const m = new Map<string, { folder?: string; note?: string }>();
+    for (const s of favs) if (s.folder || s.note) m.set(s.id, { folder: s.folder, note: s.note });
+    return m;
+  }, [favs]);
+  const folders = useMemo(() => [...new Set(favs.map((s) => s.folder).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b)), [favs]);
+
+  return { favs, ids, toggle, replaceAll, update, meta, folders };
 }

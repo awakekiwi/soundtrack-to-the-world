@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TalkDetector } from "./talk";
 import { BeatDetector, type BeatSensitivity } from "./beat";
 import type Hls from "hls.js";
 import { streamsFor } from "./dedupe";
@@ -106,6 +107,8 @@ class LevelMeter {
   private buf = new Uint8Array(1024);
   private freq = new Float32Array(512);
   private beats = new BeatDetector();
+  private talker = new TalkDetector();
+  private talkFreq = new Float32Array(512);
   private level = 0;
   private lastSound = 0;
 
@@ -156,6 +159,17 @@ class LevelMeter {
     if (now - this.lastSound > 3000) return -1;
     this.analyser.getFloatFrequencyData(this.freq);
     return this.beats.step(this.freq, now, sensitivity);
+  }
+
+  /** Call ~10 times a second: true while it sounds like talk, null when the audio can't be read */
+  talk(): boolean | null {
+    if (!this.analyser) return null;
+    this.analyser.getFloatFrequencyData(this.talkFreq);
+    return this.talker.step(this.talkFreq, this.analyser.context.sampleRate);
+  }
+
+  resetTalk() {
+    this.talker.reset();
   }
 
   /** 0–1 when the audio can be measured, -1 when it can't */
@@ -600,6 +614,9 @@ export function useRadio({
   /** How loud it is right now (0–1), or -1 if this station can't be measured */
   const level = useCallback(() => meter.current.read(), []);
   const beat = useCallback((s?: BeatSensitivity) => meter.current.beat(s), []);
+  const talk = useCallback(() => meter.current.talk(), []);
+  // A new station: judge it afresh
+  useEffect(() => meter.current.resetTalk(), [station?.id]);
 
-  return { station, status, volume, setVolume, slow, slowLink, dismissSlowLink: () => setSlowLink(false), ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level, beat };
+  return { station, status, volume, setVolume, slow, slowLink, dismissSlowLink: () => setSlowLink(false), ducked, duck, staticOn, setStaticOn, tune, toggle, pause, resetFails, level, beat, talk };
 }

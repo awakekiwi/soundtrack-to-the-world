@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useAutoHide } from "@/lib/useAutoHide";
 import HideButton from "./HideButton";
-import { Check, Pencil, Radio, RefreshCw, UserPlus, Users, X } from "lucide-react";
+import { Check, PartyPopper, Pencil, Radio, RefreshCw, UserPlus, Users, X } from "lucide-react";
 import type { Friend } from "@/lib/useFriends";
 import { FAMILY_BY_ID } from "@/lib/stations";
 
@@ -20,6 +20,8 @@ interface Props {
   onName: (name: string) => void;
   onInvite: () => void;
   onNewLink: () => void;
+  /** Start a listening party (Pro). Undefined while already in one */
+  onHostParty?: (title: string) => void;
   onJoin: (f: Friend) => void;
   onRemove: (id: string) => void;
 }
@@ -35,6 +37,7 @@ export default function FriendsPanel(p: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(p.name ?? "");
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [partyName, setPartyName] = useState("");
   const root = useRef<HTMLDivElement>(null);
   useAutoHide(root, true, p.onClose);
 
@@ -180,6 +183,34 @@ export default function FriendsPanel(p: Props) {
           </div>
         ))}
       </div>
+
+      {/* Listening party */}
+      {p.onHostParty && (
+        <form
+          className="mx-4 mt-2 mb-2 rounded-xl ring-1 ring-fuchsia-400/25 bg-fuchsia-400/5 p-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            p.onHostParty?.(partyName);
+          }}
+        >
+          <div className="flex items-center gap-1.5 text-[13px] font-medium">
+            <PartyPopper className="w-4 h-4 text-fuchsia-300" /> Host a listening party
+          </div>
+          <p className="text-[11.5px] text-muted-foreground leading-snug mt-0.5">
+            Everyone who joins follows your station as you change it, and can send reactions.
+          </p>
+          <div className="mt-2 flex gap-1.5">
+            <input
+              value={partyName}
+              onChange={(e) => setPartyName(e.target.value)}
+              maxLength={40}
+              placeholder="Friday night in Lagos"
+              className="flex-1 min-w-0 bg-ink/5 ring-1 ring-ink/15 rounded-lg px-2.5 py-1.5 text-[13px] outline-none focus:ring-fuchsia-400/60"
+            />
+            <button className="shrink-0 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-fuchsia-500/80 text-white hover:bg-fuchsia-500">Start</button>
+          </div>
+        </form>
+      )}
 
       {/* Invite */}
       <div className="px-4 pt-2">

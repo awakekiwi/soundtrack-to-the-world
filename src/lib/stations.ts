@@ -54,6 +54,9 @@ export interface Station {
   approx?: boolean;
   /** Other versions of this station's stream: backups, or lighter ones for Data saver */
   alts?: StreamAlt[];
+  /** Smart favourites (Pro): your folder for it, and your own note */
+  folder?: string;
+  note?: string;
 }
 
 interface ApiStation {
@@ -569,12 +572,14 @@ export interface Filters {
   language: string;
   gemsOnly: boolean;
   favsOnly: boolean;
+  /** Only stations trending right now (see trending.ts) */
+  trending?: boolean;
 }
 
 export const EMPTY_FILTERS: Filters = { query: "", families: [], language: "", gemsOnly: false, favsOnly: false };
 
 export function filtersActive(f: Filters) {
-  return !!f.query.trim() || f.families.length > 0 || !!f.language || f.gemsOnly || f.favsOnly;
+  return !!f.query.trim() || f.families.length > 0 || !!f.language || f.gemsOnly || f.favsOnly || !!f.trending;
 }
 
 /** A "hidden gem": hardly anyone else is listening right now. */
@@ -592,8 +597,9 @@ function hayOf(s: Station) {
   return h;
 }
 
-export function matches(s: Station, f: Filters, favIds?: Set<string>): boolean {
+export function matches(s: Station, f: Filters, favIds?: Set<string>, trend?: Map<string, number>): boolean {
   if (f.favsOnly && !favIds?.has(s.id)) return false;
+  if (f.trending && !trend?.has(s.id)) return false;
   if (f.families.length && !f.families.includes(s.family)) return false;
   if (f.language && !s.languages.includes(f.language)) return false;
   if (f.gemsOnly && s.clicks > GEM_MAX_CLICKS) return false;

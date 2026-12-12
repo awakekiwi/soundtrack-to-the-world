@@ -327,10 +327,11 @@ export default function AccountMenu(p: Props) {
               <FlaskConical className={`w-4 h-4 mt-0.5 shrink-0 ${p.adSkip !== "off" ? "text-primary" : "text-muted-foreground"}`} />
               <div className="flex-1 min-w-0">
                 <div className="text-sm">
-                  Ad skip <span className="ml-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-ink/10 text-muted-foreground">Experiment</span>
+                  Music only <span className="ml-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-ink/10 text-muted-foreground">Experiment</span>
                 </div>
                 <div className="text-[12px] text-muted-foreground leading-snug">
-                  Some stations flag their ad breaks. When one does, quiet it till the music's back, or hop to another station.
+                  When the DJ talks or the ads start, quiet it till the music's back, or hop to another station. It listens for speech and for the ad breaks some
+                  stations flag, so it won't catch everything.
                 </div>
                 <div className="mt-2 inline-flex rounded-full ring-1 ring-ink/15 p-0.5 text-[12px]">
                   {(["off", "quiet", "hop"] as const).map((v) => (

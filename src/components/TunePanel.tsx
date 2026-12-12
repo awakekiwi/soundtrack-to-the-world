@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoHide } from "@/lib/useAutoHide";
-import { ChevronUp, Gem, Globe2, Loader2, Plus, Search, SlidersHorizontal, Star, X } from "lucide-react";
+import { ChevronUp, Flame, Folder, Gem, Globe2, Loader2, Pencil, Plus, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import {
   EMPTY_FILTERS,
   FAMILIES,
@@ -32,6 +32,13 @@ interface Props {
   searching?: boolean;
   /** Changes when the globe is touched: on phones, fold the panel away */
   collapseKey?: number;
+  /** Trending is still being fetched */
+  trendLoading?: boolean;
+  /** Smart favourites: folders and notes you've given your favourites */
+  favMeta?: Map<string, { folder?: string; note?: string }>;
+  folders?: string[];
+  /** Pro: set a favourite's folder and note (undefined hides the editor) */
+  onEditFav?: (id: string, patch: { folder?: string; note?: string }) => void;
 }
 
 const isPhone = () => typeof window !== "undefined" && window.innerWidth < 640;
@@ -66,7 +73,7 @@ export default function TunePanel(p: Props) {
     if (p.collapseKey) fold();
   }, [p.collapseKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filterCount = f.families.length + (f.language ? 1 : 0) + (f.gemsOnly ? 1 : 0) + (f.favsOnly ? 1 : 0);
+  const filterCount = f.families.length + (f.language ? 1 : 0) + (f.gemsOnly ? 1 : 0) + (f.favsOnly ? 1 : 0) + (f.trending ? 1 : 0);
   // Once a style is picked, the full set of style buttons tucks away (the
   // picked ones sit under the search box); "+ Style" brings them back
   const [addingStyle, setAddingStyle] = useState(false);
@@ -80,11 +87,19 @@ export default function TunePanel(p: Props) {
   };
 
   // Show the busiest matches first; in gems mode the quietest are the point
+  const [folder, setFolder] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const list = useMemo(() => {
-    const arr = [...p.matched];
-    arr.sort((a, b) => (f.gemsOnly ? a.clicks - b.clicks || a.name.localeCompare(b.name) : b.clicks - a.clicks));
+    let arr = [...p.matched];
+    if (f.favsOnly && folder) arr = arr.filter((s) => p.favMeta?.get(s.id)?.folder === folder);
+    // Trending arrives already ranked by how fast it's rising
+    if (!f.trending) arr.sort((a, b) => (f.gemsOnly ? a.clicks - b.clicks || a.name.localeCompare(b.name) : b.clicks - a.clicks));
     return arr.slice(0, 80);
-  }, [p.matched, f.gemsOnly]);
+  }, [p.matched, f.gemsOnly, f.trending, f.favsOnly, folder, p.favMeta]);
+  // A folder that's gone (renamed, emptied) stops filtering
+  useEffect(() => {
+    if (folder && !p.folders?.includes(folder)) setFolder(null);
+  }, [p.folders, folder]);
 
   return (
     <div ref={root} className="pointer-events-auto w-full sm:w-[340px] rounded-2xl bg-popover/70 backdrop-blur-xl ring-1 ring-ink/10 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] flex flex-col max-h-full min-h-0 overflow-hidden">
@@ -168,6 +183,12 @@ export default function TunePanel(p: Props) {
               {titleCase(f.language)}
             </Pinned>
           )}
+          {f.trending && (
+            <Pinned onRemove={() => set({ trending: false })} label="Remove trending">
+              <Flame className="w-3 h-3 text-orange-400" />
+              Trending
+            </Pinned>
+          )}
           {f.gemsOnly && (
             <Pinned onRemove={() => set({ gemsOnly: false })} label="Remove hidden gems">
               <Gem className="w-3 h-3" />
@@ -241,7 +262,16 @@ export default function TunePanel(p: Props) {
               </select>
             </label>
             <button
-              onClick={() => set({ gemsOnly: !f.gemsOnly })}
+              onClick={() => set({ trending: !f.trending, gemsOnly: false })}
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] ring-1 transition ${
+                f.trending ? "ring-orange-400/60 text-orange-300 bg-orange-400/10" : "ring-ink/10 text-muted-foreground hover:text-foreground"
+              }`}
+              title="Trending: stations whose listening is rising fastest right now, around the world"
+            >
+              <Flame className="w-3.5 h-3.5" /> Trending
+            </button>
+            <button
+              onClick={() => set({ gemsOnly: !f.gemsOnly, trending: false })}
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] ring-1 transition ${
                 f.gemsOnly ? "ring-accent/60 text-accent bg-accent/10" : "ring-ink/10 text-muted-foreground hover:text-foreground"
               }`}
@@ -258,11 +288,43 @@ export default function TunePanel(p: Props) {
                 <span>{p.searching ? "Searching…" : `${p.matched.length.toLocaleString()} on the globe`}</span>
                 {p.matched.length > list.length && <span>showing {list.length}</span>}
               </div>
+              {f.favsOnly && !!p.folders?.length && (
+                <div className="flex gap-1 px-3 pb-2 overflow-x-auto scroll-thin shrink-0">
+                  {[null, ...p.folders].map((name) => (
+                    <button
+                      key={name ?? "*"}
+                      onClick={() => setFolder(name)}
+                      className={`shrink-0 flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] ring-1 transition ${
+                        folder === name ? "ring-amber-300/60 text-amber-200 bg-amber-300/10" : "ring-ink/10 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {name && <Folder className="w-3 h-3" />}
+                      {name ?? "All"}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className={`overflow-y-auto scroll-thin flex-1 min-h-[96px] pb-2 transition-opacity ${p.searching ? "opacity-50" : ""}`}>
                 {list.map((s) => {
                   const fam = FAMILY_BY_ID[s.family];
                   const on = s.id === p.currentId;
                   const fav = p.favIds.has(s.id);
+                  const meta = fav ? p.favMeta?.get(s.id) : undefined;
+                  if (editing === s.id && fav && p.onEditFav)
+                    return (
+                      <FavEditor
+                        key={s.id}
+                        name={s.name}
+                        folder={meta?.folder}
+                        note={meta?.note}
+                        folders={p.folders ?? []}
+                        onSave={(patch) => {
+                          p.onEditFav?.(s.id, patch);
+                          setEditing(null);
+                        }}
+                        onCancel={() => setEditing(null)}
+                      />
+                    );
                   return (
                     <div
                       key={s.id}
@@ -279,13 +341,32 @@ export default function TunePanel(p: Props) {
                           {placeLine(s)}
                           {s.tags.length > 0 && <span className="italic"> · {s.tags.slice(0, 3).join(", ")}</span>}
                         </span>
+                        {meta && (meta.note || (meta.folder && !folder)) && (
+                          <span className="block text-[11px] text-amber-200/80 truncate">
+                            {meta.folder && !folder && <span className="mr-1">📁 {meta.folder}</span>}
+                            {meta.note && <span className="italic">“{meta.note}”</span>}
+                          </span>
+                        )}
                       </span>
+                      {fav && p.onEditFav && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing(s.id);
+                          }}
+                          className="tap ml-auto mt-0.5 p-1 rounded-full shrink-0 text-muted-foreground/50 opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 hover:text-foreground transition"
+                          aria-label="Folder and note"
+                          title="Put in a folder, add a note"
+                        >
+                          <Pencil className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+                        </button>
+                      )}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           p.onToggleFav(s);
                         }}
-                        className={`tap ml-auto mt-0.5 p-1 rounded-full shrink-0 transition ${
+                        className={`tap ${fav && p.onEditFav ? "" : "ml-auto"} mt-0.5 p-1 rounded-full shrink-0 transition ${
                           fav ? "text-amber-300" : "text-muted-foreground/40 opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 hover:text-amber-200"
                         }`}
                         aria-label={fav ? "Remove from favourites" : "Add to favourites"}
@@ -299,7 +380,9 @@ export default function TunePanel(p: Props) {
                   <div className="px-3 py-3 text-sm text-muted-foreground">
                     {f.favsOnly && p.favIds.size === 0
                       ? "No favourites yet. Tap the ☆ next to a station's name to save it here."
-                      : "Nothing on the globe matches that yet."}
+                      : f.trending && p.trendLoading
+                        ? "Finding what's trending around the world…"
+                        : "Nothing on the globe matches that yet."}
                   </div>
                 )}
               </div>
@@ -342,5 +425,65 @@ function Pinned({ children, onRemove, label }: { children: React.ReactNode; onRe
         <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
       </button>
     </span>
+  );
+}
+
+/** Smart favourites: choose a folder (or start one) and jot a note */
+function FavEditor({
+  name,
+  folder,
+  note,
+  folders,
+  onSave,
+  onCancel,
+}: {
+  name: string;
+  folder?: string;
+  note?: string;
+  folders: string[];
+  onSave: (patch: { folder?: string; note?: string }) => void;
+  onCancel: () => void;
+}) {
+  const [fo, setFo] = useState(folder ?? "");
+  const [no, setNo] = useState(note ?? "");
+  const input = "w-full bg-ink/5 ring-1 ring-ink/15 rounded-lg px-2.5 py-1.5 text-[13px] outline-none focus:ring-amber-300/60";
+  return (
+    <form
+      className="mx-2 my-1 rounded-xl bg-amber-300/5 ring-1 ring-amber-300/30 p-2.5 space-y-1.5"
+      onClick={(e) => e.stopPropagation()}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ folder: fo, note: no });
+      }}
+    >
+      <div className="text-[12px] font-medium truncate">{name}</div>
+      <input value={fo} onChange={(e) => setFo(e.target.value)} maxLength={30} placeholder="Folder, e.g. Morning coffee" list="stw-folders" className={input} />
+      <datalist id="stw-folders">
+        {folders.map((x) => (
+          <option key={x} value={x} />
+        ))}
+      </datalist>
+      {folders.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {folders.map((x) => (
+            <button
+              type="button"
+              key={x}
+              onClick={() => setFo(x)}
+              className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${fo === x ? "ring-amber-300/60 text-amber-200" : "ring-ink/10 text-muted-foreground"}`}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+      )}
+      <input value={no} onChange={(e) => setNo(e.target.value)} maxLength={140} placeholder="Note, e.g. Great jazz after 10pm their time" className={input} />
+      <div className="flex justify-end gap-1.5 pt-0.5">
+        <button type="button" onClick={onCancel} className="px-2.5 py-1 rounded-lg text-[12px] text-muted-foreground hover:text-foreground">
+          Cancel
+        </button>
+        <button className="px-3 py-1 rounded-lg text-[12px] font-medium bg-amber-300/80 text-black hover:bg-amber-300">Save</button>
+      </div>
+    </form>
   );
 }

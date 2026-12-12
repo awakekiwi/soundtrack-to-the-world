@@ -38,10 +38,15 @@ export function RecordingPill({ rec, now, onStop, onDiscard }: { rec: Recording;
   );
 }
 
-export function Notice({ text, onClose }: { text: string; onClose: () => void }) {
+export function Notice({ text, onClose, action }: { text: string; onClose: () => void; action?: { label: string; run: () => void } }) {
   return (
     <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-popover/80 backdrop-blur-xl ring-1 ring-ink/15 shadow-xl text-xs max-w-full animate-in fade-in">
       <span className="truncate">{text}</span>
+      {action && (
+        <button onClick={action.run} className="shrink-0 px-2 py-0.5 rounded-full bg-primary/20 text-primary hover:bg-primary/30">
+          {action.label}
+        </button>
+      )}
       <button onClick={onClose} className="p-0.5 rounded-full hover:bg-ink/10 text-muted-foreground shrink-0" aria-label="Dismiss">
         <X className="w-3.5 h-3.5" />
       </button>
