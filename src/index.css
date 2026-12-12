@@ -103,3 +103,5 @@
   100% { transform: translateY(-340px) translateX(-6px) scale(0.9); opacity: 0; }
 }
 .reaction-float { animation: reaction-float 3.1s ease-out forwards; }
+
+:root.light .text-sky-300 { color: #0369a1; }

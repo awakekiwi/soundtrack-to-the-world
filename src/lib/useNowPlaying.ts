@@ -123,12 +123,15 @@ export function useNowPlaying(station: Station | null, playing: boolean, opts: {
   const lastTitle = useRef<string | null>(null);
   // Stations that turned out not to send titles: don't keep asking
   const silent = useRef(new Set<string>());
+  // This station doesn't share song names (or we can't read them)
+  const [noTitles, setNoTitles] = useState(false);
 
   useEffect(() => {
     setTrack(null);
     setAdBreak(false);
     lastTitle.current = null;
-  }, [station?.id]);
+    setNoTitles(!!station && (!PROXY_URL || !!station.hls || silent.current.has(station.id)));
+  }, [station?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // HLS streams don't carry the title data this reads
@@ -143,6 +146,7 @@ export function useNowPlaying(station: Station | null, playing: boolean, opts: {
         if (!res.ok || !data.title) {
           if (++misses >= 2) {
             silent.current.add(station.id);
+            setNoTitles(true);
             window.clearInterval(timer);
           }
           return;
@@ -152,6 +156,7 @@ export function useNowPlaying(station: Station | null, playing: boolean, opts: {
         // Data saver: no album art downloads
         if (saverRef.current) delete t.art;
         setTrack(t);
+        setNoTitles(false);
         // "Spot Block Start" → ads on; "Spot Block End" or a song → ads over
         if (isAdMarker(t.title)) setAdBreak(!/\b(end|ends|ended|over|finish(ed)?)\b/i.test(t.title));
         else if (looksLikeSong(t.title, station)) setAdBreak(false);
@@ -189,7 +194,7 @@ export function useNowPlaying(station: Station | null, playing: boolean, opts: {
     setLog(capped);
   }, []);
 
-  return { track, log, clearLog, replaceLog, adBreak, enabled: !!PROXY_URL };
+  return { track, log, clearLog, replaceLog, adBreak, noTitles, enabled: !!PROXY_URL };
 }
 
 export function searchLinks(t: Track) {

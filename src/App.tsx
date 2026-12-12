@@ -1032,6 +1032,7 @@ export default function App() {
               onToggleLove={loved.toggle}
               onMove={loved.move}
               radar={pro.has("radar") ? radar : undefined}
+              quietStation={nowPlaying.noTitles && radio.station ? radio.station.name : undefined}
               onTune={(s) => playRef.current(s, { user: true })}
             />
           )}

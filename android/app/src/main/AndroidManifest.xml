@@ -54,4 +54,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Saving recordings to Documents (only Android 9 and older need asking) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- Apps the app may open ("Ask Shazam"); Android 11+ hides others -->
+    <queries>
+        <package android:name="com.shazam.android" />
+    </queries>
 </manifest>

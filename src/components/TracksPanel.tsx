@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useAutoHide } from "@/lib/useAutoHide";
 import HideButton from "./HideButton";
-import { ChevronDown, ChevronUp, Copy, Download, Heart, Mic, Trash2, X, Send, Radar, Plus } from "lucide-react";
+import { AudioLines, ChevronDown, ChevronUp, Copy, Download, Heart, Mic, Trash2, X, Send, Radar, Plus } from "lucide-react";
+import { askShazam, canAskShazam } from "@/lib/shazam";
 import type { RadarHit } from "@/lib/useRadar";
 import type { Station } from "@/lib/stations";
 import { isShow, type HeardTrack, type Track } from "@/lib/useNowPlaying";
@@ -70,6 +71,7 @@ export default function TracksPanel({
   onMove,
   radar,
   onTune,
+  quietStation,
 }: {
   log: HeardTrack[];
   enabled: boolean;
@@ -82,6 +84,8 @@ export default function TracksPanel({
   /** Song radar (Pro); undefined hides the tab */
   radar?: RadarApi;
   onTune?: (s: Station) => void;
+  /** Name of the station playing now, when it doesn't share song names */
+  quietStation?: string;
 }) {
   const [tab, setTab] = useState<"heard" | "loved" | "radar">("heard");
   const [exportOpen, setExportOpen] = useState(false);
@@ -219,12 +223,31 @@ export default function TracksPanel({
       <div className="max-h-[40vh] overflow-y-auto scroll-thin">
         {tab === "heard" && (
           <>
+            {quietStation && (
+              <div className="mx-2.5 mt-2.5 mb-1 rounded-xl bg-ink/[0.04] ring-1 ring-ink/10 px-3 py-2.5 flex items-center gap-3">
+                <AudioLines className="w-4 h-4 text-muted-foreground shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] leading-snug line-clamp-2 break-words">{quietStation} doesn't share song names</div>
+                  <div className="text-[11.5px] text-muted-foreground leading-snug">
+                    {canAskShazam ? "Shazam can listen in. Keep the sound on the speaker." : "So songs from here won't appear in this list."}
+                  </div>
+                </div>
+                {canAskShazam && (
+                  <button
+                    onClick={askShazam}
+                    className="shrink-0 px-3 py-1.5 rounded-full text-[12px] ring-1 ring-sky-400/40 text-sky-300 hover:bg-sky-400/10 transition"
+                  >
+                    Ask Shazam
+                  </button>
+                )}
+              </div>
+            )}
             {!enabled && (
               <p className="px-3.5 py-3 text-sm text-muted-foreground">
                 Song titles need the helper Worker. See the README to set it up (about five minutes, free).
               </p>
             )}
-            {enabled && log.length === 0 && (
+            {enabled && log.length === 0 && !quietStation && (
               <p className="px-3.5 py-3 text-sm text-muted-foreground">Songs show up here as you listen. Not every station sends titles.</p>
             )}
             {log.map((t, i) => (

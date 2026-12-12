@@ -139,6 +139,7 @@ export default function TunePanel(p: Props) {
         >
           <Star className={`w-[18px] h-[18px] sm:w-4 sm:h-4 ${f.favsOnly || p.favIds.size > 0 ? "fill-current" : ""} ${!f.favsOnly && p.favIds.size > 0 ? "text-amber-300/80" : ""}`} />
           {p.favIds.size > 0 && <span className="text-[11px] tabular-nums">{p.favIds.size}</span>}
+          {f.favsOnly && <X className="w-3.5 h-3.5 sm:w-3 sm:h-3 -mr-0.5 opacity-80" />}
         </button>
         <button
           onClick={p.onAddStation}
@@ -166,14 +167,8 @@ export default function TunePanel(p: Props) {
 
       {/* The chosen filters stay pinned under the search box, open or
           folded. Tap × to drop one (the full set of styles comes back) */}
-      {(filterCount > 0 || (open && f.families.length > 0)) && (
+      {(filterCount - (f.favsOnly ? 1 : 0) > 0 || (open && f.families.length > 0)) && (
         <div className="flex items-center gap-1.5 px-3 pb-2.5 -mt-0.5 overflow-x-auto scroll-thin shrink-0 [&>*]:shrink-0">
-          {f.favsOnly && (
-            <Pinned gold onRemove={() => set({ favsOnly: false })} label="Show all stations, not just favourites">
-              <Star className="w-3 h-3 fill-current" />
-              Favourites{folder ? ` · ${folder}` : ""}
-            </Pinned>
-          )}
           {f.families.map((id) => {
             const fam = FAMILY_BY_ID[id];
             return (
@@ -270,12 +265,15 @@ export default function TunePanel(p: Props) {
             <button
               onClick={() => set({ favsOnly: !f.favsOnly })}
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] ring-1 transition ${
-                f.favsOnly ? "ring-amber-300/80 text-amber-200 bg-amber-300/15" : "ring-ink/10 text-muted-foreground hover:text-amber-200"
+                f.favsOnly
+                  ? "ring-amber-300/90 text-amber-200 bg-amber-300/20 font-medium shadow-[0_0_10px_rgba(252,211,77,0.35)]"
+                  : "ring-ink/10 text-muted-foreground hover:text-amber-200"
               }`}
-              title="Only your favourite stations"
+              title={f.favsOnly ? "Back to all stations" : "Only your favourite stations"}
               aria-pressed={f.favsOnly}
             >
               <Star className={`w-3.5 h-3.5 ${f.favsOnly ? "fill-current" : ""}`} /> Favourites
+              {f.favsOnly && <X className="w-3.5 h-3.5 -mr-1 opacity-80" />}
             </button>
             <button
               onClick={() => set({ trending: !f.trending, gemsOnly: false })}
