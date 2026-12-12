@@ -131,7 +131,7 @@ export default function TunePanel(p: Props) {
             if (on) setOpen(true);
           }}
           className={`tap flex items-center gap-1 shrink-0 px-2 py-1.5 sm:px-1.5 sm:py-1 rounded-full transition active:scale-95 ${
-            f.favsOnly ? "bg-amber-300/15 text-amber-200 ring-1 ring-amber-300/50" : "text-muted-foreground hover:text-amber-200"
+            f.favsOnly ? "bg-amber-300/25 text-amber-200 ring-2 ring-amber-300/90 shadow-[0_0_14px_rgba(252,211,77,0.45)]" : "text-muted-foreground hover:text-amber-200"
           }`}
           aria-label={f.favsOnly ? "Show all stations" : "Show your favourites"}
           aria-pressed={f.favsOnly}
@@ -285,7 +285,15 @@ export default function TunePanel(p: Props) {
           {active && (
             <div className="border-t border-ink/10 flex flex-col flex-1 min-h-0">
               <div className="px-3 py-2 text-[11px] uppercase tracking-wider text-muted-foreground flex justify-between shrink-0">
-                <span>{p.searching ? "Searching…" : `${p.matched.length.toLocaleString()} on the globe`}</span>
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="shrink-0">{p.searching ? "Searching…" : `${(f.favsOnly && folder ? list.length : p.matched.length).toLocaleString()} on the globe`}</span>
+                  {f.favsOnly && (
+                    <span className="flex items-center gap-1 min-w-0 normal-case tracking-normal text-[12px] font-semibold text-amber-300">
+                      <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span className="truncate">Favourites{folder ? ` · ${folder}` : ""}</span>
+                    </span>
+                  )}
+                </span>
                 {p.matched.length > list.length && <span>showing {list.length}</span>}
               </div>
               {f.favsOnly && !!p.folders?.length && (
