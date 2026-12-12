@@ -166,8 +166,14 @@ export default function TunePanel(p: Props) {
 
       {/* The chosen filters stay pinned under the search box, open or
           folded. Tap × to drop one (the full set of styles comes back) */}
-      {(filterCount - (f.favsOnly ? 1 : 0) > 0 || (open && f.families.length > 0)) && (
+      {(filterCount > 0 || (open && f.families.length > 0)) && (
         <div className="flex items-center gap-1.5 px-3 pb-2.5 -mt-0.5 overflow-x-auto scroll-thin shrink-0 [&>*]:shrink-0">
+          {f.favsOnly && (
+            <Pinned gold onRemove={() => set({ favsOnly: false })} label="Show all stations, not just favourites">
+              <Star className="w-3 h-3 fill-current" />
+              Favourites{folder ? ` · ${folder}` : ""}
+            </Pinned>
+          )}
           {f.families.map((id) => {
             const fam = FAMILY_BY_ID[id];
             return (
@@ -243,9 +249,9 @@ export default function TunePanel(p: Props) {
           </div>
           )}
 
-          {/* Language + gems */}
-          <div className={`px-3 pb-3 flex items-center gap-2 shrink-0 ${showStyles ? "pt-2.5" : "pt-1"}`}>
-            <label className="flex items-center gap-1.5 flex-1 min-w-0 rounded-full ring-1 ring-ink/10 px-2.5 py-1 text-[12px]">
+          {/* Language, favourites, trending, gems (wrapping on narrow phones) */}
+          <div className={`px-3 pb-3 flex flex-wrap items-center gap-2 shrink-0 ${showStyles ? "pt-2.5" : "pt-1"}`}>
+            <label className="flex items-center gap-1.5 flex-1 min-w-[150px] rounded-full ring-1 ring-ink/10 px-2.5 py-1 text-[12px]">
               <Globe2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               <select
                 value={f.language}
@@ -261,6 +267,16 @@ export default function TunePanel(p: Props) {
                 ))}
               </select>
             </label>
+            <button
+              onClick={() => set({ favsOnly: !f.favsOnly })}
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] ring-1 transition ${
+                f.favsOnly ? "ring-amber-300/80 text-amber-200 bg-amber-300/15" : "ring-ink/10 text-muted-foreground hover:text-amber-200"
+              }`}
+              title="Only your favourite stations"
+              aria-pressed={f.favsOnly}
+            >
+              <Star className={`w-3.5 h-3.5 ${f.favsOnly ? "fill-current" : ""}`} /> Favourites
+            </button>
             <button
               onClick={() => set({ trending: !f.trending, gemsOnly: false })}
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] ring-1 transition ${
@@ -287,12 +303,6 @@ export default function TunePanel(p: Props) {
               <div className="px-3 py-2 text-[11px] uppercase tracking-wider text-muted-foreground flex justify-between shrink-0">
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="shrink-0">{p.searching ? "Searching…" : `${(f.favsOnly && folder ? list.length : p.matched.length).toLocaleString()} on the globe`}</span>
-                  {f.favsOnly && (
-                    <span className="flex items-center gap-1 min-w-0 normal-case tracking-normal text-[12px] font-semibold text-amber-300">
-                      <Star className="w-3.5 h-3.5 fill-current shrink-0" />
-                      <span className="truncate">Favourites{folder ? ` · ${folder}` : ""}</span>
-                    </span>
-                  )}
                 </span>
                 {p.matched.length > list.length && <span>showing {list.length}</span>}
               </div>
@@ -425,9 +435,13 @@ export default function TunePanel(p: Props) {
 }
 
 /** A small filter chip pinned under the search box, with an × to remove it */
-function Pinned({ children, onRemove, label }: { children: React.ReactNode; onRemove: () => void; label: string }) {
+function Pinned({ children, onRemove, label, gold }: { children: React.ReactNode; onRemove: () => void; label: string; gold?: boolean }) {
   return (
-    <span className="flex items-center gap-1.5 pl-2.5 pr-1 py-1 sm:pl-2 sm:py-0.5 rounded-full bg-ink/10 ring-1 ring-ink/15 text-[12px] sm:text-[11px] text-foreground">
+    <span
+      className={`flex items-center gap-1.5 pl-2.5 pr-1 py-1 sm:pl-2 sm:py-0.5 rounded-full ring-1 text-[12px] sm:text-[11px] ${
+        gold ? "bg-amber-300/20 ring-amber-300/80 text-amber-200 font-medium shadow-[0_0_10px_rgba(252,211,77,0.35)]" : "bg-ink/10 ring-ink/15 text-foreground"
+      }`}
+    >
       {children}
       <button onClick={onRemove} className="tap p-0.5 rounded-full hover:bg-ink/15 text-muted-foreground hover:text-foreground" aria-label={label}>
         <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
