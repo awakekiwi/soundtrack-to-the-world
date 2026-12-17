@@ -155,7 +155,16 @@ export function useAccount() {
     }
   }, []);
 
-  return { enabled: ACCOUNTS_ON, user, isPro, refreshPro, client, signInEmail, signInGoogle, signOut };
+  /** Deletes the account and everything synced to it; things on this device stay */
+  const deleteAccount = useCallback(async (): Promise<string | null> => {
+    const c = await getClient();
+    const { error } = await c.rpc("delete_my_account");
+    if (error) return error.message;
+    await signOut();
+    return null;
+  }, [signOut]);
+
+  return { enabled: ACCOUNTS_ON, user, isPro, refreshPro, client, signInEmail, signInGoogle, signOut, deleteAccount };
 }
 
 // ---------------------------------------------------------------------------

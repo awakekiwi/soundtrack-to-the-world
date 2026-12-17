@@ -14,6 +14,8 @@ interface Props {
   onEmail: (email: string) => Promise<string | null>;
   onGoogle: () => Promise<string | null>;
   onSignOut: () => void;
+  /** Deletes the account; resolves to an error message, or null when done */
+  onDeleteAccount?: () => Promise<string | null>;
   onSyncNow: () => void;
   dataSaver: boolean;
   onDataSaver: (on: boolean) => void;
@@ -143,6 +145,7 @@ export default function AccountMenu(p: Props) {
               >
                 <LogOut className="w-4 h-4" /> Sign out (your stations stay on this device)
               </button>
+              {p.onDeleteAccount && <DeleteAccount onDelete={p.onDeleteAccount} onDone={() => setOpen(false)} />}
             </div>
           ) : (
             <div className="space-y-3">
@@ -366,5 +369,46 @@ function Switch({ on, onChange, icon, title, note }: { on: boolean; onChange: (o
         <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
       </span>
     </button>
+  );
+}
+
+/** Delete my account: a quiet link, then a clear confirm step */
+function DeleteAccount({ onDelete, onDone }: { onDelete: () => Promise<string | null>; onDone: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!asking)
+    return (
+      <button onClick={() => setAsking(true)} className="block text-[12px] text-muted-foreground/70 hover:text-red-300 underline-offset-2 hover:underline">
+        Delete my account
+      </button>
+    );
+  return (
+    <div className="rounded-xl ring-1 ring-red-400/40 bg-red-500/5 p-3 space-y-2">
+      <div className="text-[13px] font-medium">Delete your account?</div>
+      <p className="text-[12px] text-muted-foreground leading-snug">
+        This removes your account, your synced favourites and history, and your friends. It can't be undone. Anything saved on this device stays here.
+      </p>
+      {err && <p className="text-[12px] text-red-300">Couldn't delete it: {err}</p>}
+      <div className="flex justify-end gap-2">
+        <button onClick={() => setAsking(false)} disabled={busy} className="px-2.5 py-1 rounded-lg text-[12px] text-muted-foreground hover:text-foreground">
+          Keep it
+        </button>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setErr(null);
+            const e = await onDelete();
+            setBusy(false);
+            if (e) setErr(e);
+            else onDone();
+          }}
+          className="px-3 py-1 rounded-lg text-[12px] font-medium bg-red-500/80 text-white hover:bg-red-500 disabled:opacity-60"
+        >
+          {busy ? "Deleting…" : "Delete for good"}
+        </button>
+      </div>
+    </div>
   );
 }

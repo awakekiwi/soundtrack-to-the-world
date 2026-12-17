@@ -1157,6 +1157,7 @@ export default function App() {
             onEmail={account.signInEmail}
             onGoogle={account.signInGoogle}
             onSignOut={account.signOut}
+            onDeleteAccount={account.deleteAccount}
             onSyncNow={sync.syncNow}
             dataSaver={dataSaver}
             onDataSaver={setDataSaver}
